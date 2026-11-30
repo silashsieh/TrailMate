@@ -26,7 +26,7 @@ PARENT_PID="$3"
 PY_HOME="$4"
 PY_LIBS="$5"
 
-PY="$PY_HOME/bin/python3.13"
+PY="$PY_HOME/bin/python3"
 
 export PYTHONHOME="$PY_HOME"
 export PYTHONPATH="$PY_LIBS"

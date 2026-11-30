@@ -17,11 +17,10 @@
 
 set -euo pipefail
 
-PBS_TAG="${PBS_TAG:-20260510}"
-PY_VERSION="${PY_VERSION:-3.13.13}"
-PMD3_SPEC="${PMD3_SPEC:-pymobiledevice3==9.30.1}"
+PBS_TAG="${PBS_TAG:-20261124}"
+PY_VERSION="${PY_VERSION:-3.15.2}"
+PMD3_SPEC="${PMD3_SPEC:-pymobiledevice3==11.67.2}"
 
-PY_MAJOR_MINOR="${PY_VERSION%.*}"
 ARCH_TAG="aarch64-apple-darwin"
 PBS_ASSET="cpython-${PY_VERSION}+${PBS_TAG}-${ARCH_TAG}-install_only_stripped.tar.gz"
 PBS_URL="https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}/${PBS_ASSET}"
@@ -50,15 +49,11 @@ find "$OUT" -mindepth 1 -delete 2>/dev/null || \
 echo "→ Extracting CPython $PY_VERSION"
 tar -xzf "$CACHE/$PBS_ASSET" -C "$OUT"   # produces $OUT/python/
 
-PY="$OUT/python/bin/python${PY_MAJOR_MINOR}"
+PY="$OUT/python/bin/python3"
 [ -x "$PY" ] || { echo "✗ Expected interpreter at $PY"; exit 1; }
 
 # 3. Install pmd3 into python-libs/.
-# We run pip from the bundled PBS interpreter, so it natively resolves arm64
-# + cp313 wheels for the running platform — no need for --platform / --python-
-# version (which would force --only-binary=:all: per pip's rules, and reject
-# sdist-only deps like hexdump). Default behaviour falls back to sdist for
-# the handful of pure-Python deps that don't ship wheels.
+# The bundled interpreter selects compatible arm64 wheels or builds from source.
 echo "→ Installing $PMD3_SPEC"
 "$PY" -m pip install \
     --target "$OUT/python-libs" \
@@ -83,18 +78,26 @@ echo "→ Trimming"
 find "$OUT" -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
 find "$OUT" -name '*.pyc' -delete 2>/dev/null || true
 
-# 6. Sanity check — exercise every import the daemon and lister rely on.
+# 6. Load the shipped entry points without opening a device connection.
 echo "→ Verifying bundled interpreter"
-PYTHONHOME="$OUT/python" PYTHONPATH="$OUT/python-libs" PYTHONNOUSERSITE=1 \
-    "$PY" -c "
+(
+    export PYTHONHOME="$OUT/python" PYTHONPATH="$OUT/python-libs" PYTHONNOUSERSITE=1
+    export PYTHONDONTWRITEBYTECODE=1
+    "$PY" - "$OUT" <<'PYTHON'
+import runpy
+import sys
 from importlib.metadata import version
-print(f'pymobiledevice3 {version(\"pymobiledevice3\")} OK')
-from pymobiledevice3.remote.remote_service_discovery import RemoteServiceDiscoveryService
-from pymobiledevice3.services.dvt.instruments.dvt_provider import DvtProvider
-from pymobiledevice3.services.dvt.instruments.location_simulation import LocationSimulation
-from pymobiledevice3.usbmux import list_devices
-print('daemon + lister imports OK')
-"
+from pathlib import Path
+
+from pymobiledevice3.remote.tunnel_service import start_tunnel
+
+for script in ("tm_daemon.py", "tm_list_devices.py"):
+    runpy.run_path(str(Path(sys.argv[1]) / script))
+print(f"Python {sys.version.split()[0]}, pymobiledevice3 {version('pymobiledevice3')}: daemon and lister imports OK")
+PYTHON
+    "$PY" -m pymobiledevice3 remote tunneld --host 127.0.0.1 --port 49151 -p tcp --help >/dev/null
+    "$PY" -m pymobiledevice3 lockdown start-tunnel --udid smoke-test --script-mode --help >/dev/null
+)
 
 # 7. Regenerate the third-party license inventory from the freshly-installed
 # deps. Warns on stderr if a new GPL/LGPL/MPL package entered the tree — a

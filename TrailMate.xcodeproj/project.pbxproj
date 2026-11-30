@@ -271,7 +271,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nRES=\"$CODESIGNING_FOLDER_PATH/Contents/Resources/PythonResources\"\n[ -d \"$RES\" ] || exit 0\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\nTIMESTAMP=\"--timestamp=none\"\ncase \"${EXPANDED_CODE_SIGN_IDENTITY_NAME:-}\" in\n  \"Developer ID Application:\"*) TIMESTAMP=\"--timestamp\" ;;\nesac\nfind \"$RES/python\" \"$RES/python-libs\" \\\n     \\( -name '*.so' -o -name '*.dylib' -o -path '*/bin/python3*' \\) \\\n     -type f -exec codesign --force --sign \"$IDENTITY\" \\\n     --options runtime \"$TIMESTAMP\" '{}' ';'\n";
+			shellScript = "set -eu\nRES=\"$CODESIGNING_FOLDER_PATH/Contents/Resources/PythonResources\"\n[ -d \"$RES\" ] || exit 0\nIDENTITY=\"${EXPANDED_CODE_SIGN_IDENTITY:--}\"\n# Ad-hoc signatures have no Team ID for hardened library validation.\nOPTIONS=runtime\nif [ \"$IDENTITY\" = \"-\" ]; then OPTIONS=0; fi\nTIMESTAMP=\"--timestamp=none\"\ncase \"${EXPANDED_CODE_SIGN_IDENTITY_NAME:-}\" in\n  \"Developer ID Application:\"*) TIMESTAMP=\"--timestamp\" ;;\nesac\nfind \"$RES/python\" \"$RES/python-libs\" \\\n     \\( -name '*.so' -o -name '*.dylib' -o -path '*/bin/python3*' \\) \\\n     -type f -exec codesign --force --sign \"$IDENTITY\" \\\n     --options \"$OPTIONS\" \"$TIMESTAMP\" '{}' ';'\n# Verify imports with the signatures and paths that the app will use.\nPYTHONHOME=\"$RES/python\" PYTHONPATH=\"$RES/python-libs\" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 \\\n    \"$RES/python/bin/python3\" -c 'from pymobiledevice3.remote.tunnel_service import start_tunnel'\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -462,7 +462,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = M8M8MCWC7X;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -481,24 +481,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/PythonResources/python-libs/PIL/.dylibs",
-					"$(PROJECT_DIR)/PythonResources/python/lib/itcl4.3.5",
-					"$(PROJECT_DIR)/PythonResources/python/lib",
-					"$(PROJECT_DIR)/PythonResources/python-libs/pydantic_core",
-					"$(PROJECT_DIR)/PythonResources/python/lib/thread3.0.4",
-					"$(PROJECT_DIR)/PythonResources/python-libs/qh3",
-					"$(PROJECT_DIR)/PythonResources/python-libs/cryptography/hazmat/bindings",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/PIL/.dylibs",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib/itcl4.3.5",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/pydantic_core",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib/thread3.0.4",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/qh3",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/cryptography/hazmat/bindings",
-				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -527,7 +510,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_TEAM = M8M8MCWC7X;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -546,24 +529,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				LIBRARY_SEARCH_PATHS = (
-					"$(inherited)",
-					"$(PROJECT_DIR)/PythonResources/python-libs/PIL/.dylibs",
-					"$(PROJECT_DIR)/PythonResources/python/lib/itcl4.3.5",
-					"$(PROJECT_DIR)/PythonResources/python/lib",
-					"$(PROJECT_DIR)/PythonResources/python-libs/pydantic_core",
-					"$(PROJECT_DIR)/PythonResources/python/lib/thread3.0.4",
-					"$(PROJECT_DIR)/PythonResources/python-libs/qh3",
-					"$(PROJECT_DIR)/PythonResources/python-libs/cryptography/hazmat/bindings",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/PIL/.dylibs",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib/itcl4.3.5",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/pydantic_core",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python/lib/thread3.0.4",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/qh3",
-					"$(PROJECT_DIR)/TrailMate/PythonResources/python-libs/cryptography/hazmat/bindings",
-				);
-				MARKETING_VERSION = 2.3.0;
+				MARKETING_VERSION = 2.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;

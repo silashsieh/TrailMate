@@ -38,7 +38,7 @@ python-build-standalone archive is cached under `packaging/.cache/`.
 To bump Python deliberately:
 
 ```sh
-PBS_TAG=20260510 PY_VERSION=3.13.13 ./packaging/build.sh
+PBS_TAG=20261124 PY_VERSION=3.15.2 ./packaging/build.sh
 ```
 
 Find available builds in the
@@ -54,8 +54,10 @@ The project is already wired for the bundled runtime:
   require the JIT or unsigned-executable-memory entitlements in this app.
 - The `Re-sign embedded Python binaries` build phase signs every Python
   executable, `.dylib`, and `.so` with the host app's identity. Developer ID
-  builds use secure timestamps; ad-hoc builds use `--timestamp=none`. A nested
-  signing failure stops the build.
+  builds use Hardened Runtime and secure timestamps. Local ad-hoc builds sign
+  the embedded interpreter without Hardened Runtime because library validation
+  requires a Team ID to load its extensions. The build checks a tunnel import
+  with the signed interpreter.
 - Xcode's user-script sandbox is disabled for this project because the phase
   must discover and rewrite a dynamic set of copied files under
   `CODESIGNING_FOLDER_PATH`. This affects build-script access only; the shipped

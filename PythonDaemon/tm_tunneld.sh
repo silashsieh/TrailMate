@@ -33,7 +33,7 @@ PY_HOME="$3"
 PY_LIBS="$4"
 PORT="$5"
 
-PY="$PY_HOME/bin/python3.13"
+PY="$PY_HOME/bin/python3"
 
 export PYTHONHOME="$PY_HOME"
 export PYTHONPATH="$PY_LIBS"

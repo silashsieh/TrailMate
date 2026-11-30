@@ -1,8 +1,6 @@
 import Foundation
 
 enum PythonBundle {
-    nonisolated private static let pyMajorMinor = "3.13"
-
     nonisolated static var rootURL: URL {
         Bundle.main.resourceURL!.appendingPathComponent("PythonResources", isDirectory: true)
     }
@@ -16,7 +14,7 @@ enum PythonBundle {
     }
 
     nonisolated static var interpreter: URL {
-        pythonHome.appendingPathComponent("bin/python\(pyMajorMinor)")
+        pythonHome.appendingPathComponent("bin/python3")
     }
 
     nonisolated static func script(_ name: String) -> URL {

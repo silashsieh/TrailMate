@@ -176,7 +176,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - Built via `packaging/build.sh` from [python-build-standalone](https://github.com/indygreg/python-build-standalone); the tarball is cached under `packaging/.cache/` so subsequent builds are fast.
 - `PythonBundle.swift` resolves the interpreter and script paths at runtime so `tm_daemon.py`, `tm_tunneld.sh`, and `tm_list_devices.py` all run from the bundle in release builds (and from the same paths during `xcodebuild` debug builds). (`tm_tunnel.sh`, the pre-multi-device single-tunnel wrapper, is still bundled but no longer on the live path.)
 - Embedded binaries are re-signed by a `Re-sign embedded Python binaries` Run Script phase under the same identity as the host app, with Hardened Runtime options and a secure timestamp for Developer ID builds. A nested-code signing failure stops the build.
-- Pin point is the Python interpreter version (default 3.13.x) and the pymobiledevice3 release that `build.sh` installs into the bundle's site-packages; bumping either is a deliberate change with a smoke pass.
+- `packaging/build.sh` pins both the Python interpreter and pymobiledevice3 and smoke-tests the bundled device services.
 
 ### Release distribution
 

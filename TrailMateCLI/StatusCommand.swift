@@ -10,7 +10,8 @@ struct StatusCommand: ParsableCommand {
           connected            true once the device takes commands
           state                disconnected, connecting, connected, reconnecting,
                                cancelling, or error (then "error" says why)
-          latitude, longitude  the simulated location, once there is one
+          latitude, longitude  the simulated location; absent when there is none,
+                               and after 'stop'
           hasRoute, playback   playback is idle, playing, or paused
           progress             0...1 along the route
         """

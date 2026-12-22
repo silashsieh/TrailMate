@@ -3,7 +3,7 @@ import ArgumentParser
 struct RouteCommand: TargetCommand {
     static let configuration = CommandConfiguration(
         commandName: "route",
-        abstract: "Load a route through two or more coordinates. Does not start it.",
+        abstract: "Load a route and jump to its first point. Does not start it.",
         discussion: """
         Give the points in order, each as latitude,longitude:
           trailmate route 25.0330,121.5654 25.0421,121.5649 25.0478,121.5170

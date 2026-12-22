@@ -32,6 +32,10 @@ struct AISettingsSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            // Not tied to the toggle: installing the command opens nothing,
+            // and it has to stay removable while AI control is off.
+            CommandLineToolSettings()
         }
     }
 }

@@ -3,7 +3,11 @@ import Testing
 @testable import TrailMate
 
 // What the MCP tools promise, refuse, and send to the app's real socket server.
-@MainActor
+// Only tests that run that server are on the main actor: other suites measure
+// how quickly it answers, and parsing a long route there would slow it down.
+// Serialized to keep down the number of connections open at once, since the
+// server parks a shared-pool thread for each.
+@Suite(.serialized)
 struct MCPToolTests {
     private func call(_ tool: String, _ arguments: JSON = [:],
                       socketPath: String = MCPExchange.absentSocket) async throws -> JSON {
@@ -113,7 +117,7 @@ struct MCPToolTests {
 
     // MARK: - What reaches the app
 
-    @Test(arguments: [
+    @MainActor @Test(arguments: [
         ("connect", ["device": "D"], .connect(udid: "D")),
         ("disconnect", ["device": "D"], .disconnect(udid: "D")),
         ("teleport", ["device": "D", "latitude": 37.7749, "longitude": -122.4194],
@@ -139,7 +143,7 @@ struct MCPToolTests {
         #expect(app.dispatcher.commands == [command])
     }
 
-    @Test(arguments: [("devices", Command.devices), ("status", .status)])
+    @MainActor @Test(arguments: [("devices", Command.devices), ("status", .status)])
     func reportPassesOnTheAppsReply(tool: String, command: Command) async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
@@ -148,7 +152,7 @@ struct MCPToolTests {
         #expect(app.dispatcher.commands == [command])
     }
 
-    @Test func onlyConnectedDeviceIsUsedAndNamed() async throws {
+    @MainActor @Test func onlyConnectedDeviceIsUsedAndNamed() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
         app.serve(devices: [RunningCommandServer.device("A", connected: false), RunningCommandServer.device("B", connected: true)])
@@ -159,7 +163,7 @@ struct MCPToolTests {
 
     // MARK: - Failures on TrailMate's side
 
-    @Test(arguments: [0, 2])
+    @MainActor @Test(arguments: [0, 2])
     func withoutExactlyOneConnectedDeviceNothingMoves(connected: Int) async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
@@ -172,7 +176,7 @@ struct MCPToolTests {
         #expect(app.dispatcher.commands == [.status])
     }
 
-    @Test(arguments: [
+    @MainActor @Test(arguments: [
         ("unknown_device", "Call devices"), ("not_connected", "Call connect"), ("no_route", "Call route first."),
         ("timeout", "may still take effect"), ("bad_route", "(bad_route)."),
     ])
@@ -217,7 +221,7 @@ struct MCPToolTests {
 
     // MARK: - Several calls at once
 
-    @Test func callsReachTheAppInOrderWhilePingsOvertakeThem() async throws {
+    @MainActor @Test func callsReachTheAppInOrderWhilePingsOvertakeThem() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
         app.dispatcher.holdDispatch = true
@@ -247,7 +251,7 @@ struct MCPToolTests {
         #expect(app.dispatcher.commands.dropFirst() == [.play(udid: "D"), .stop(udid: "D")])
     }
 
-    private func waitUntil(_ condition: () -> Bool) async throws {
+    @MainActor private func waitUntil(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(10))
         while !condition() {
             try #require(ContinuousClock.now < deadline, "timed out")

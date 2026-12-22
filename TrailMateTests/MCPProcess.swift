@@ -8,7 +8,11 @@ final class MCPProcess: @unchecked Sendable {
     // Only the one request being made at a time touches it.
     private var buffer = Data()
 
-    init(socketPath: String, arguments: [String] = []) throws {
+    static func start(socketPath: String, arguments: [String] = []) async throws -> MCPProcess {
+        try await offMainActor { try MCPProcess(socketPath: socketPath, arguments: arguments) }
+    }
+
+    private init(socketPath: String, arguments: [String]) throws {
         process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/trailmate")
         process.arguments = ["mcp"] + arguments
         // See CommandLineToolTests for the second variable.

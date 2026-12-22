@@ -10,7 +10,7 @@ struct MCPCommandTests {
     @Test func aSessionTeleportsAndEndsWithItsInput() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
-        let server = try MCPProcess(socketPath: app.socketPath)
+        let server = try await MCPProcess.start(socketPath: app.socketPath)
 
         let hello = try await server.reply(to: MCPExchange.request("initialize", id: 0, [
             "protocolVersion": "2025-06-18", "capabilities": [:], "clientInfo": ["name": "test", "version": "1"],
@@ -41,7 +41,7 @@ struct MCPCommandTests {
     @Test func aSessionWithoutAHandshakeWorksToo() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
-        let server = try MCPProcess(socketPath: MCPExchange.absentSocket, arguments: ["--socket", app.socketPath])
+        let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket, arguments: ["--socket", app.socketPath])
 
         let found = try await server.reply(to: MCPExchange.request("server/discover", ["_meta": MCPExchange.meta()]))
         #expect(found["result"]?["supportedVersions"] == ["2026-07-28"])
@@ -57,7 +57,7 @@ struct MCPCommandTests {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
         app.server.stop()
-        let server = try MCPProcess(socketPath: app.socketPath)
+        let server = try await MCPProcess.start(socketPath: app.socketPath)
         _ = try await server.reply(to: MCPExchange.request("initialize", ["protocolVersion": "2025-11-25"]))
         #expect(try await server.reply(to: MCPExchange.request("tools/list")).tools?.count == MCPTool.all.count)
         #expect(try await server.reply(to: MCPExchange.call("status"))["result"]?["isError"] == true)
@@ -77,7 +77,7 @@ struct MCPCommandTests {
     @Test func requestsReceivedBeforeTheInputEndsAreAnswered() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
-        let server = try MCPProcess(socketPath: app.socketPath)
+        let server = try await MCPProcess.start(socketPath: app.socketPath)
         try server.send(MCPExchange.request("initialize", id: 1, ["protocolVersion": "2025-11-25"]))
         try server.send(MCPExchange.call("route", id: 2, ["device": "D", "points": [
             ["latitude": 1, "longitude": 2], ["latitude": 3, "longitude": 4],
@@ -93,7 +93,7 @@ struct MCPCommandTests {
     }
 
     @Test func clientThatStopsReadingEndsTheServer() async throws {
-        let server = try MCPProcess(socketPath: MCPExchange.absentSocket)
+        let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket)
         _ = try await server.reply(to: MCPExchange.request("ping"))
         try server.stopReading()
         // The input stays open, so only the failed write can end it.
@@ -102,7 +102,7 @@ struct MCPCommandTests {
     }
 
     @Test func nothingButMessagesOnStdout() async throws {
-        let server = try MCPProcess(socketPath: MCPExchange.absentSocket)
+        let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket)
         try server.send("not a message")
         try server.send(MCPExchange.call("status"))
         try server.closeInput()

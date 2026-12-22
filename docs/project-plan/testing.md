@@ -26,6 +26,10 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
   via accessibility, so the Mac must have a GUI session (and the terminal may need an
   Automation/Accessibility grant on first run). Unit-only:
   `-skip-testing:TrailMateUITests`; UI-only: `-only-testing:TrailMateUITests`.
+- With `-test-iterations`, the first round is far slower than an ordinary run (many tests take
+  several seconds, up to 13) for a reason not yet found, and the 3-second waits in
+  `CommandServerSocketTests` can expire in it. Judge flakiness by the later rounds and by
+  separate ordinary runs.
 - Local app-hosted UI runs should build with a unique test-only `PRODUCT_BUNDLE_IDENTIFIER`
   override and unique DerivedData, then use the same DerivedData for `test-without-building`.
   On the first WP10 UI run, macOS wrote to the personal

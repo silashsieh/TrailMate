@@ -189,7 +189,7 @@ final class MCPServer: Sendable {
             let text = try tool.run(arguments, using: client)
             return ["content": [["type": "text", "text": .string(text)]], "isError": false]
         } catch {
-            let problem = MCPToolError.explain(error)
+            let problem = MCPToolError.explain(error, from: name)
             log("\(name): \(problem)")
             return ["content": [["type": "text", "text": .string(problem)]], "isError": true]
         }

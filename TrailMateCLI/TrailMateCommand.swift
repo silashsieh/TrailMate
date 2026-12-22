@@ -28,9 +28,9 @@ struct TrailMateCommand: ParsableCommand {
           'trailmate status' to see what actually happened.
 
         CHOOSING A DEVICE
-          Leave --device out only when exactly one device is connected; the
-          tool then names the device it used on stderr. 'connect' always needs
-          --device.
+          Leave --device out only when exactly one device is connected and no
+          other is connecting or reconnecting; the tool then names the device it
+          used on stderr. 'connect' always needs --device.
 
         OUTPUT
           Results go to stdout, and errors and notes go to stderr. With --json,

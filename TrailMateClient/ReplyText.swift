@@ -22,7 +22,7 @@ enum ReplyText {
     }
 
     static func status(_ device: ClientDevice) -> String {
-        var parts = [device.state ?? (device.connected ? "connected" : "not connected")]
+        var parts = [device.stateText]
         if let attempt = device.attempt, let maxAttempts = device.maxAttempts {
             parts[0] += " (attempt \(attempt) of \(maxAttempts))"
         }

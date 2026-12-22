@@ -19,7 +19,7 @@ enum ExitStatus: Int32, CaseIterable, Sendable {
         case .unreachable: return "TrailMate is not running, or AI control is off."
         case .incompatible: return "The socket is not a TrailMate this tool can talk to."
         case .outcomeUnknown: return "No complete answer in time. The command may still take effect."
-        case .deviceNotChosen: return "--device was left out and not exactly one device is connected."
+        case .deviceNotChosen: return "--device was left out and no device could be chosen. Nothing was sent."
         case .notConnected: return "'connect --wait' ended without a connection."
         case .usage: return "The command line is wrong; nothing was sent."
         }
@@ -33,7 +33,7 @@ enum ExitStatus: Int32, CaseIterable, Sendable {
             self = .incompatible
         case .closedBeforeReply, .replyTimedOut, .unreadableReply:
             self = .outcomeUnknown
-        case .noConnectedDevice, .severalConnectedDevices:
+        case .noConnectedDevice, .severalDevicesInUse, .deviceNotReported:
             self = .deviceNotChosen
         case .connectionFailed, .connectionTimedOut:
             self = .notConnected

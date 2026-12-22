@@ -124,7 +124,36 @@ struct CommandLineToolTests {
 
         #expect(outcome.status == .deviceNotChosen)
         #expect(outcome.stdout.isEmpty)
-        #expect(outcome.stderr.contains("A  iPhone A\n") && outcome.stderr.contains("B  iPhone B\n"))
+        #expect(outcome.stderr.contains("A  iPhone A  connected\n") && outcome.stderr.contains("B  iPhone B  connected\n"))
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    // While B's connection is down for a moment, a command that may be meant
+    // for it must not move A.
+    @Test func reconnectingDeviceStillCounts() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true, state: "connected"),
+                            RunningCommandServer.device("B", connected: false, state: "reconnecting")])
+
+        let outcome = try await trailmate(["teleport", "1", "2"], socket: app.socketPath)
+
+        #expect(outcome.status == .deviceNotChosen)
+        #expect(outcome.stderr.contains("B  iPhone B  reconnecting\n"))
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    // Exit code 4 would say that the command may have been carried out.
+    @Test func unansweredStatusMeansNothingWasSent() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.dispatcher.respond = { _ in .failure(code: "timeout", message: "command timed out") }
+
+        let outcome = try await trailmate(["play", "--json"], socket: app.socketPath)
+
+        #expect(outcome.status == .deviceNotChosen)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr.contains("the command was not sent"))
         #expect(app.dispatcher.commands == [.status])
     }
 

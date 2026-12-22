@@ -77,7 +77,7 @@ extension MCPTool {
     private static func report(_ name: String, title: String, _ request: ClientRequest, description: String) -> MCPTool {
         MCPTool(name: name, title: title, description: description, parameters: [:], required: [],
                 effect: .readOnly, isIdempotent: true) { _, client in
-            try accepted(request, by: client).rawLine
+            try accepted(request, by: client, for: name).rawLine
         }
     }
 
@@ -104,15 +104,15 @@ extension MCPTool {
             // when TrailMate is not running. The stand-in is never sent.
             _ = try request(arguments, named ?? "any").line()
             let target = try named.map { ClientDevice(udid: $0, connected: true) }
-                ?? DeviceChoice.onlyConnected(in: accepted(.status, by: client))
-            _ = try accepted(request(arguments, target.udid), by: client)
+                ?? DeviceChoice.onlyConnected(using: client)
+            _ = try accepted(request(arguments, target.udid), by: client, for: name)
             return "TrailMate accepted \(name) for \(target.label). It may not have taken effect yet; call status to see the result."
         }
     }
 
-    private static func accepted(_ request: ClientRequest, by client: AppClient) throws -> ClientReply {
+    private static func accepted(_ request: ClientRequest, by client: AppClient, for name: String) throws -> ClientReply {
         let reply = try client.perform(request)
-        guard reply.ok else { throw MCPToolError(refusal: reply) }
+        guard reply.ok else { throw MCPToolError(refusal: reply, of: name) }
         return reply
     }
 

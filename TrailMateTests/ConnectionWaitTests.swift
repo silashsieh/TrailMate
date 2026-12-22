@@ -79,4 +79,24 @@ struct ConnectionWaitTests {
         #expect(throws: ClientFailure.noConnectedDevice) { try DeviceChoice.onlyConnected(in: status([false])) }
         #expect(throws: ClientFailure.self) { try DeviceChoice.onlyConnected(in: status([true, true])) }
     }
+
+    @Test(arguments: [
+        ("connecting", true), ("reconnecting", true), ("cancelling", false), ("error", false), ("disconnected", false),
+    ])
+    func aDeviceOnItsWayMakesTheChoiceUnclear(state: String, counts: Bool) throws {
+        func status(_ devices: [[String: JSONValue]]) throws -> ClientReply {
+            try ClientReply(line: CommandResponse.success(.object(["devices": .array(devices.map(JSONValue.object))])).line())
+        }
+        let other = RunningCommandServer.device("B", connected: false, state: state)
+        let both = try status([other, RunningCommandServer.device("A", connected: true, state: "connected")])
+        if counts {
+            #expect(throws: ClientFailure.severalDevicesInUse(both.data?.devices ?? [])) {
+                try DeviceChoice.onlyConnected(in: both)
+            }
+        } else {
+            #expect(try DeviceChoice.onlyConnected(in: both).udid == "A")
+        }
+        // It cannot take the command itself either way.
+        #expect(throws: ClientFailure.noConnectedDevice) { try DeviceChoice.onlyConnected(in: status([other])) }
+    }
 }

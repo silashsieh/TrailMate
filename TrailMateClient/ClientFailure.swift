@@ -21,9 +21,11 @@ enum ClientFailure: Error, Equatable, LocalizedError {
     case replyTimedOut(seconds: Int)
     case unreadableReply(String)
 
-    // No device was named and the app's state does not pick one.
+    // No device was named and the app's state does not pick one, or the app
+    // did not report it. Either way, the command itself was never sent.
     case noConnectedDevice
-    case severalConnectedDevices([ClientDevice])
+    case severalDevicesInUse([ClientDevice])
+    case deviceNotReported
 
     // `connect --wait` ended without a connection.
     case connectionFailed(device: String, reason: String?)
@@ -56,10 +58,12 @@ enum ClientFailure: Error, Equatable, LocalizedError {
         case .unreadableReply(let text):
             return "TrailMate sent a reply this tool cannot read: \(text)"
         case .noConnectedDevice:
-            return "No device is connected. Run 'trailmate devices', then 'trailmate connect --device <udid> --wait'."
-        case .severalConnectedDevices(let devices):
-            let list = devices.map { "  \($0.udid)  \($0.name ?? "")" }.joined(separator: "\n")
-            return "\(devices.count) devices are connected. Choose one with --device:\n\(list)"
+            return "No device is connected. 'trailmate devices' lists them, and 'trailmate connect --device <udid> --wait' connects one."
+        case .severalDevicesInUse(let devices):
+            let list = devices.map { "  \($0.udid)  \($0.name ?? "")  \($0.stateText)" }.joined(separator: "\n")
+            return "\(devices.count) devices are connected or connecting. Choose one with --device:\n\(list)"
+        case .deviceNotReported:
+            return "TrailMate did not say which device is connected, so the command was not sent. Try again, or choose a device with --device."
         case .connectionFailed(let device, let reason):
             return "\(device) did not connect: \(reason ?? "the attempt ended without an error message")."
         case .connectionTimedOut(let device, let seconds, let state):

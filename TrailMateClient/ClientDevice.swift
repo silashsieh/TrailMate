@@ -18,6 +18,9 @@ struct ClientDevice: Decodable, Equatable, Sendable {
     var latitude: Double?
     var longitude: Double?
 
+    // DEVICES leaves out the state, which STATUS alone has.
+    var stateText: String { state ?? (connected ? "connected" : "not connected") }
+
     var label: String {
         guard let name, !name.isEmpty else { return udid }
         return "\(name) (\(udid))"

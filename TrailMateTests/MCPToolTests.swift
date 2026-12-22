@@ -171,9 +171,62 @@ struct MCPToolTests {
         let reply = try await call("teleport", ["latitude": 1, "longitude": 2], socketPath: app.socketPath)
         #expect(reply["result"]?["isError"] == true)
         #expect(reply.resultText == (connected == 0
-            ? "No iPhone is connected. Call devices, then connect, then status until it is connected."
-            : "2 iPhones are connected. Repeat the call with device set to one of these UDIDs: iPhone A (A), iPhone B (B)."))
+            ? "No iPhone is connected. Call connect with a UDID from devices, then status until it is connected."
+            : "2 iPhones are connected or connecting. Repeat the call with device set to one of these UDIDs: iPhone A (A), connected; iPhone B (B), connected."))
         #expect(app.dispatcher.commands == [.status])
+    }
+
+    // While B's connection is down for a moment, a command that may be meant
+    // for it must not move A.
+    @MainActor @Test func reconnectingIPhoneStillCounts() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true, state: "connected"),
+                            RunningCommandServer.device("B", connected: false, state: "reconnecting")])
+        let reply = try await call("clear", socketPath: app.socketPath)
+        #expect(reply["result"]?["isError"] == true)
+        #expect(reply.resultText?.hasSuffix("iPhone A (A), connected; iPhone B (B), reconnecting.") == true)
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    @MainActor @Test func unansweredStatusMeansNothingWasSent() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.dispatcher.respond = { _ in .failure(code: "timeout", message: "command timed out") }
+        let reply = try await call("play", socketPath: app.socketPath)
+        #expect(reply["result"]?["isError"] == true)
+        #expect(reply.resultText == "TrailMate did not say which iPhone is connected, so play was not sent. "
+            + "Try again, or set device to a UDID from devices.")
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    // Connecting an iPhone in order to disconnect it, or to stop something on
+    // it, is not what anyone asked for, and may raise the administrator prompt.
+    @MainActor @Test(arguments: [
+        ("disconnect", false), ("pause", false), ("stop", false), ("clear", false), ("play", true), ("seek", true),
+        ("teleport", true), ("route", true),
+    ])
+    func connectingIsSuggestedOnlyWhereItHelps(tool: String, isSuggested: Bool) async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        let status = RunningCommandServer.device("D", connected: false, state: "reconnecting")
+        app.dispatcher.respond = { command in
+            command == .status ? .success(.object(["devices": .array([.object(status)])]))
+                : .failure(code: "not_connected", message: "device D is not connected")
+        }
+        var arguments: [String: JSON] = switch tool {
+        case "teleport": ["latitude": 1, "longitude": 2]
+        case "route": ["points": [["latitude": 1, "longitude": 2], ["latitude": 3, "longitude": 4]]]
+        case "seek": ["progress": 0.5]
+        default: [:]
+        }
+        for device in [nil, "D"] as [JSON?] {
+            arguments["device"] = device
+            let text = try #require(try await call(tool, .object(arguments), socketPath: app.socketPath).resultText)
+            #expect(text.contains("Call connect") == isSuggested, "\(text)")
+            #expect(text.contains("Do not connect") != isSuggested, "\(text)")
+            #expect(text.contains("status"), "\(text)")
+        }
     }
 
     @MainActor @Test(arguments: [
@@ -208,14 +261,17 @@ struct MCPToolTests {
             ClientFailure.noGreeting(path: "/s"), ClientFailure.wrongService(path: "/s"),
             ClientFailure.versionMismatch(app: 2, client: 1), ClientFailure.closedBeforeReply,
             ClientFailure.replyTimedOut(seconds: 1), ClientFailure.unreadableReply("x"),
-            ClientFailure.noConnectedDevice, ClientFailure.severalConnectedDevices([device, device]),
+            ClientFailure.noConnectedDevice, ClientFailure.severalDevicesInUse([device, device]),
+            ClientFailure.deviceNotReported,
             ClientInputError.latitudeOutOfRange(91), ClientInputError.longitudeOutOfRange(181),
             ClientInputError.progressOutOfRange(2), ClientInputError.routeTooShort(count: 1),
             ClientInputError.routeTooLong(points: 1, bytes: 1, limit: 1), ClientInputError.invalidDevice("A B"),
         ]
         for error in errors {
-            let text = MCPToolError.explain(error)
-            #expect(!text.contains("'trailmate") && !text.contains("--"), "\(text)")
+            for tool in ["play", "stop"] {
+                let text = MCPToolError.explain(error, from: tool)
+                #expect(!text.contains("'trailmate") && !text.contains("--"), "\(text)")
+            }
         }
     }
 

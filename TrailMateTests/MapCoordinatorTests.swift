@@ -14,14 +14,6 @@ struct MapCoordinatorTests {
 
     // MARK: - Follow and the binding
 
-    // Every test starts a little away from both sessions.
-    init() {
-        MapCameraPersistence.save(region: MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 25.02, longitude: 121.55),
-            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
-        ))
-    }
-
     @Test func followCentresOnTheSelectedSession() async {
         let h = await Harness(a: Self.taipei, b: Self.taichung)
         h.follow()
@@ -84,11 +76,13 @@ struct MapCoordinatorTests {
     @Test func aReportFromBeforeOurOwnMoveIsIgnored() async {
         let h = await Harness(a: Self.taipei, b: Self.taichung)
         h.coordinator.camera.animates = { _ in true }
+        h.map.staysPut = true
         h.follow()
         h.coordinator.mapView(h.map, regionDidChangeAnimated: true)
         h.isFollowing = false
         h.update()
         h.follow()
+        h.map.staysPut = false
         h.map.park(at: Self.taichung)
         await h.settle()
         #expect(h.isFollowing)
@@ -100,10 +94,12 @@ struct MapCoordinatorTests {
     @Test func aSelectionChangedMidGlideIsFollowedOnLanding() async {
         let h = await Harness(a: Self.taipei, b: Self.taichung)
         h.coordinator.camera.animates = { _ in true }
+        h.map.staysPut = true
         h.follow()
         h.select(.b)
         let stamp = h.coordinator.camera.stamp
 
+        h.map.staysPut = false
         h.coordinator.camera.animates = { _ in false }
         h.map.park(at: Self.taipei)
         h.coordinator.mapView(h.map, regionDidChangeAnimated: true)
@@ -143,10 +139,7 @@ struct MapCoordinatorTests {
     // SwiftUI may create the view several turns before it gives it a size, and
     // then tries a few sizes on the way to the final one.
     @Test func theSavedRegionSurvivesTheWaitForAFirstLayout() async {
-        MapCameraPersistence.save(region: MKCoordinateRegion(
-            center: Self.taichung, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
-        ))
-        let h = await Harness(a: nil, b: nil, size: .zero)
+        let h = await Harness(a: nil, b: nil, saved: Self.region(Self.taichung, 0.02), size: .zero)
         h.coordinator.mapView(h.map, regionDidChangeAnimated: false)
         await h.settle()
         for size in [CGSize(width: 488, height: 194), CGSize(width: 780, height: 60), CGSize(width: 780, height: 700)] {
@@ -157,6 +150,47 @@ struct MapCoordinatorTests {
         #expect(h.offset(of: Self.taichung) < 1)
         let span = h.map.region.span
         #expect(abs(min(span.latitudeDelta, span.longitudeDelta) / 0.02 - 1) < 0.02, "\(span)")
+    }
+
+    // The view shows more than the region in one direction. Saving that would fit
+    // it again at the next window shape, and the map would open further out each time.
+    @Test func resizingTheWindowDoesNotChangeTheSavedRegion() async {
+        let saved = Self.region(Self.taichung, 0.02)
+        let h = await Harness(a: nil, b: nil, saved: saved)
+        for size in [CGSize(width: 1100, height: 400), CGSize(width: 500, height: 900)] {
+            h.map.frame.size = size
+            h.coordinator.geometryChanged()
+            await h.settle()
+            #expect(max(h.map.region.span.latitudeDelta, h.map.region.span.longitudeDelta) > 0.03)
+            #expect(isSame(h.savedRegion, saved, tolerance: 1e-9), "\(size): \(h.savedRegion)")
+        }
+    }
+
+    @Test func whereTheUserLeavesTheMapIsSaved() async throws {
+        let h = await Harness(a: nil, b: nil)
+        h.map.setCenter(Self.taichung, animated: false)
+        await h.settle()
+        #expect(isSame(h.savedRegion, h.map.region, tolerance: 1e-6))
+        #expect(abs(h.savedRegion.center.latitude - Self.taichung.latitude) < 0.001)
+
+        // A zoom from the restored region keeps its centre.
+        let fresh = await Harness(a: nil, b: nil)
+        let zoomed = try #require(fresh.map.camera.copy() as? MKMapCamera)
+        zoomed.centerCoordinateDistance /= 4
+        fresh.map.setCamera(zoomed, animated: false)
+        await fresh.settle()
+        #expect(isSame(fresh.savedRegion, fresh.map.region, tolerance: 1e-6))
+        #expect(fresh.savedRegion.span.latitudeDelta < 0.02)
+    }
+
+    nonisolated private static func region(_ center: CLLocationCoordinate2D, _ span: CLLocationDegrees) -> MKCoordinateRegion {
+        MKCoordinateRegion(center: center, span: MKCoordinateSpan(latitudeDelta: span, longitudeDelta: span))
+    }
+
+    private func isSame(_ a: MKCoordinateRegion, _ b: MKCoordinateRegion, tolerance: Double) -> Bool {
+        abs(a.center.latitude - b.center.latitude) < tolerance && abs(a.center.longitude - b.center.longitude) < tolerance
+            && abs(a.span.latitudeDelta - b.span.latitudeDelta) < tolerance
+            && abs(a.span.longitudeDelta - b.span.longitudeDelta) < tolerance
     }
 
     // MARK: - Drawing
@@ -190,7 +224,7 @@ struct MapCoordinatorTests {
     // Plays SwiftUI's part: holds the state MapArea holds and calls update.
     @MainActor
     final class Harness {
-        let map: ContextMenuMapView
+        let map: GlidingMapView
         let positions = Positions()
         private(set) var coordinator: MapCoordinator!
         var isFollowing = false
@@ -199,12 +233,18 @@ struct MapCoordinatorTests {
         private var selection = Selection.a
         private let a = UUID()
         private let b = UUID()
+        private let defaultsSuite = "com.sh.TrailMate.Tests.\(UUID().uuidString)"
+        private let defaults: UserDefaults
 
+        // Starts a little away from both sessions unless told otherwise.
         init(
             a: CLLocationCoordinate2D?, b: CLLocationCoordinate2D?, focus: MapFocusRequest? = nil,
+            saved: MKCoordinateRegion = region(CLLocationCoordinate2D(latitude: 25.02, longitude: 121.55), 0.05),
             size: CGSize = CGSize(width: 800, height: 600)
         ) async {
-            map = ContextMenuMapView(frame: NSRect(origin: .zero, size: size))
+            defaults = UserDefaults(suiteName: defaultsSuite)!
+            MapCameraPersistence.save(saved, to: defaults)
+            map = TestMaps.keep(GlidingMapView(frame: NSRect(origin: .zero, size: size)))
             positions.a = a
             positions.b = b
             self.focus = focus
@@ -214,7 +254,12 @@ struct MapCoordinatorTests {
             await settle()
         }
 
-        isolated deinit { coordinator.stop() }
+        isolated deinit {
+            coordinator.stop()
+            defaults.removePersistentDomain(forName: defaultsSuite)
+        }
+
+        var savedRegion: MKCoordinateRegion { MapCameraPersistence.loadRegion(from: defaults) }
 
         var dotCount: Int { map.annotations.count { $0 is DotPin } }
 
@@ -245,6 +290,7 @@ struct MapCoordinatorTests {
                 focus: focus,
                 isDrawing: isDrawing,
                 insets: EdgeInsets(),
+                defaults: defaults,
                 isFollowing: Binding { [unowned self] in isFollowing } set: { [unowned self] in isFollowing = $0 },
                 positions: { [.init(id: a, coordinate: positions.a), .init(id: b, coordinate: positions.b)] },
                 onLongPress: { _ in },

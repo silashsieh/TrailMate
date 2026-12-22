@@ -9,8 +9,7 @@ enum MapCameraPersistence {
     private static let defaultCenter = CLLocationCoordinate2D(latitude: 25.033, longitude: 121.565)
     private static let defaultSpan = MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
 
-    static func loadRegion() -> MKCoordinateRegion {
-        let defaults = AppProcessConfiguration.current.defaults
+    static func loadRegion(from defaults: UserDefaults) -> MKCoordinateRegion {
         guard defaults.object(forKey: centerLatKey) != nil else {
             return MKCoordinateRegion(center: defaultCenter, span: defaultSpan)
         }
@@ -25,8 +24,7 @@ enum MapCameraPersistence {
         return MKCoordinateRegion(center: center, span: span)
     }
 
-    static func save(region: MKCoordinateRegion) {
-        let defaults = AppProcessConfiguration.current.defaults
+    static func save(_ region: MKCoordinateRegion, to defaults: UserDefaults) {
         defaults.set(region.center.latitude, forKey: centerLatKey)
         defaults.set(region.center.longitude, forKey: centerLonKey)
         defaults.set(region.span.latitudeDelta, forKey: spanLatKey)

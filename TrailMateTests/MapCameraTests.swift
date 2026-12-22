@@ -6,15 +6,15 @@ import Testing
 
 // Follow is on exactly as long as the camera is where Follow put it. The map
 // sits in a window that is never shown, where MapKit does not animate, so each
-// move has happened when the call returns. The glide tests say so explicitly by
-// overriding `animates`.
+// move has happened when the call returns. The glide tests override `animates`
+// and use a map that stays put.
 @MainActor
 struct MapCameraTests {
     private let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
         styleMask: [.borderless], backing: .buffered, defer: false
     )
-    private let map = MKMapView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+    private let map = TestMaps.keep(GlidingMapView(frame: NSRect(x: 0, y: 0, width: 800, height: 600)))
     private let camera = MapCamera()
     private let dot = CLLocationCoordinate2D(latitude: 25.033, longitude: 121.565)
     private let region = MKCoordinateRegion(
@@ -124,10 +124,9 @@ struct MapCameraTests {
     // MARK: - Glides
 
     @Test func ticksDuringAGlideAreIgnored() {
-        camera.animates = { _ in true }
-        camera.follow(dot, in: map)
+        startGlide()
         let stamp = camera.stamp
-        camera.dotMoved(to: region.center, in: map)
+        camera.dotMoved(to: coordinate(rightOfCenterBy: slack + 20), in: map)
         #expect(camera.stamp == stamp)
         // Reports from under way do not end Follow either.
         #expect(!camera.cameraChanged(in: map, settled: false))
@@ -135,8 +134,8 @@ struct MapCameraTests {
     }
 
     @Test func aGlideThatLandsKeepsFollowAndAcceptsTicksAgain() {
-        camera.animates = { _ in true }
-        camera.follow(dot, in: map)
+        startGlide()
+        map.staysPut = false
         map.setCenter(dot, animated: false)
         #expect(!camera.cameraChanged(in: map, settled: true))
         #expect(camera.isFollowing)
@@ -147,11 +146,22 @@ struct MapCameraTests {
     }
 
     @Test func aGlideThatMissesItsTargetEndsFollow() {
-        camera.animates = { _ in true }
-        camera.follow(dot, in: map)
+        startGlide()
+        map.staysPut = false
         map.setCenter(CLLocationCoordinate2D(latitude: 25.05, longitude: 121.58), animated: false)
         #expect(camera.cameraChanged(in: map, settled: true))
         #expect(!camera.isFollowing)
+    }
+
+    // No landing is reported when MapKit jumps, so waiting for one would ignore
+    // every later tick and the dot would walk off the map.
+    @Test func followGoesOnWhenMapKitJumpsInsteadOfGliding() {
+        camera.animates = { _ in true }
+        camera.follow(dot, in: map)
+        let outside = coordinate(rightOfCenterBy: slack + 20)
+        camera.dotMoved(to: outside, in: map)
+        #expect(offset(of: outside) < 1)
+        #expect(camera.isFollowing)
     }
 
     // MARK: - Showing a region
@@ -160,7 +170,7 @@ struct MapCameraTests {
     // Fitting the saved region once, at the first of them, restored it at
     // several times its zoom.
     @Test func aRegionIsRefittedAtEverySizeUntilTheUserMovesTheMap() {
-        let fresh = MKMapView(frame: .zero)
+        let fresh = TestMaps.keep(MKMapView(frame: .zero))
         window.contentView?.addSubview(fresh)
         camera.show(region, in: fresh, animated: false)
         #expect(!camera.cameraChanged(in: fresh, settled: true))
@@ -184,6 +194,27 @@ struct MapCameraTests {
         #expect(camera.stamp == stamp)
     }
 
+    // MapKit reports no landing when it has nothing to animate: it jumps to some
+    // far regions within the call, and does nothing for one it already shows. The
+    // next report is then the user's own.
+    @Test func aRegionReachedWithoutAGlideIsLetGoWhenTheUserZooms() throws {
+        camera.animates = { _ in true }
+        camera.show(region, in: map, animated: true)
+        try #require(offset(of: region.center) < 1)
+
+        // The zoom buttons keep the centre.
+        let zoomed = try #require(map.camera.copy() as? MKMapCamera)
+        zoomed.centerCoordinateDistance /= 2
+        map.setCamera(zoomed, animated: false)
+        #expect(!camera.cameraChanged(in: map, settled: true))
+
+        let stamp = camera.stamp, span = map.region.span.latitudeDelta
+        map.frame.size = CGSize(width: 800, height: 620)
+        camera.geometryChanged(in: map)
+        #expect(camera.stamp == stamp)
+        #expect(abs(map.region.span.latitudeDelta / span - 1) < 0.05)
+    }
+
     @Test func showingARegionTakesTheCameraFromFollow() {
         camera.follow(dot, in: map)
         camera.show(region, in: map, animated: true)
@@ -192,6 +223,12 @@ struct MapCameraTests {
     }
 
     // MARK: - Helpers
+
+    private func startGlide() {
+        camera.animates = { _ in true }
+        map.staysPut = true
+        camera.follow(dot, in: map)
+    }
 
     private var slack: CGFloat {
         MapCamera.followSlack * min(map.safeAreaRect.width, map.safeAreaRect.height)

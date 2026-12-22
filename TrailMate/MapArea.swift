@@ -33,6 +33,7 @@ struct MapArea: View {
                 focus: appState.mapFocus,
                 isDrawing: isDrawingRoute,
                 insets: geo.safeAreaInsets,
+                defaults: appState.defaults,
                 isFollowing: $isFollowing,
                 positions: {
                     appState.sessions.map { SessionPosition(id: $0.id, coordinate: $0.simState.mapCoordinate) }

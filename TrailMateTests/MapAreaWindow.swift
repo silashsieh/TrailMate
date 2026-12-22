@@ -28,9 +28,7 @@ final class MapAreaWindow {
     // state issue #87 was reported in.
     init(width: CGFloat = 1100, height: CGFloat = 700, region: MKCoordinateRegion = taipei) async throws {
         session = try SessionWorkflowHarness()
-        // Every map in the test host saves its region to one place, so set the
-        // one to restore right before the view is made.
-        MapCameraPersistence.save(region: region)
+        MapCameraPersistence.save(region, to: session.app.defaults)
         window = OffScreenWindow(
             contentRect: NSRect(x: -20_000, y: -20_000, width: width, height: height),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
@@ -49,6 +47,7 @@ final class MapAreaWindow {
         // The stick's 168 pt arrive in a layout after the first.
         let isLaidOut = await wait { map?.safeAreaInsets.bottom == 168 }
         try #require(isLaidOut, "the map never made room for the joystick")
+        if let map { TestMaps.keep(map) }
         await settle()
     }
 

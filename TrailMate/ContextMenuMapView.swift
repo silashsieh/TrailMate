@@ -2,7 +2,7 @@ import AppKit
 import CoreLocation
 import MapKit
 
-final class ContextMenuMapView: MKMapView {
+class ContextMenuMapView: MKMapView {
     var menuProvider: ((CLLocationCoordinate2D) -> NSMenu?)?
 
     // The steering keys and Esc are SwiftUI key presses on the view around the

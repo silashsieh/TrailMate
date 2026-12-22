@@ -50,7 +50,7 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSGestureRecognizerDele
             recognizer.delegate = self
             map.addGestureRecognizer(recognizer)
         }
-        camera.show(MapCameraPersistence.loadRegion(), in: map, animated: false)
+        camera.show(MapCameraPersistence.loadRegion(from: parent.defaults), in: map, animated: false)
 
         let source = parent.positions
         positionFeed = Task { [weak self] in
@@ -138,14 +138,18 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSGestureRecognizerDele
     private func cameraChanged(settled: Bool) {
         let stamp = camera.stamp
         Task {
-            guard let map, camera.stamp == stamp else { return }
-            if camera.cameraChanged(in: map, settled: settled) {
-                parent.isFollowing = false
-            } else if settled {
-                // The dot is not tracked during a glide, so a teleport or a
-                // session switch may have left it elsewhere.
-                trackSelected()
+            guard let map else { return }
+            if camera.stamp == stamp {
+                if camera.cameraChanged(in: map, settled: settled) {
+                    parent.isFollowing = false
+                } else if settled {
+                    // The dot is not tracked during a glide, so a teleport or a
+                    // session switch may have left it elsewhere.
+                    trackSelected()
+                }
             }
+            // Last, when the camera knows whether the user moved the map.
+            if settled { MapCameraPersistence.save(camera.regionToSave(of: map), to: parent.defaults) }
         }
     }
 
@@ -154,7 +158,6 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSGestureRecognizerDele
     }
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
-        MapCameraPersistence.save(region: mapView.region)
         cameraChanged(settled: true)
     }
 

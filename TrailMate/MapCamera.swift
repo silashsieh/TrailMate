@@ -1,3 +1,4 @@
+import AppKit
 import CoreLocation
 import MapKit
 import os
@@ -10,6 +11,7 @@ final class MapCamera {
     // the smaller visible side. Each glide costs a burst of rendering, so a
     // smaller value follows more tightly and uses more CPU.
     static let followSlack = 0.12
+    private static let glideSeconds = 0.3
 
     private enum Target {
         case region(MKCoordinateRegion)
@@ -31,10 +33,17 @@ final class MapCamera {
         if case .dot = hold?.target { true } else { false }
     }
 
+    // What to restore next time. Until the user moves the map that is the region
+    // asked for, not the larger one that fills this window: saving that would open
+    // the map a little further out after every change of window shape.
+    func regionToSave(of map: MKMapView) -> MKCoordinateRegion {
+        if case .region(let region) = hold?.target { region } else { map.region }
+    }
+
     func show(_ region: MKCoordinateRegion, in map: MKMapView, animated: Bool) {
         isGliding = animated && animates(map)
         move { map.setRegion(region, animated: isGliding) }
-        hold = (.region(region), CameraPose(of: map, center: region.center))
+        holdCamera(on: .region(region), at: region.center, in: map)
     }
 
     func follow(_ dot: CLLocationCoordinate2D, in map: MKMapView) {
@@ -87,10 +96,26 @@ final class MapCamera {
     }
 
     private func glide(to dot: CLLocationCoordinate2D, in map: MKMapView) {
-        isGliding = animates(map) && map.pointsFromCenter(to: dot) > 1
+        isGliding = animates(map)
         MapPerf.signposter.emitEvent("camera-glide")
-        move { map.setCenter(dot, animated: isGliding) }
-        hold = (.dot, CameraPose(of: map, center: dot))
+        move {
+            // Not setCenter(animated: true): on a tilted map that often takes two
+            // seconds, and it throws away a drag begun in the first of them.
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Self.glideSeconds
+                context.allowsImplicitAnimation = isGliding
+                map.setCenter(dot, animated: false)
+            }
+        }
+        holdCamera(on: .dot, at: dot, in: map)
+    }
+
+    private func holdCamera(on target: Target, at center: CLLocationCoordinate2D, in map: MKMapView) {
+        hold = (target, CameraPose(of: map, center: center))
+        // MapKit jumps to some far regions, and does nothing for a place it already
+        // shows. No landing is reported after that, and the next report is the
+        // user's own.
+        if map.pointsFromCenter(to: center) <= 1 { isGliding = false }
     }
 
     private func move(_ body: () -> Void) {

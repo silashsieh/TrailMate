@@ -17,6 +17,8 @@ struct MapSurface: NSViewRepresentable {
     let focus: MapFocusRequest?
     let isDrawing: Bool
     let insets: EdgeInsets
+    // Where the visible region is kept between launches.
+    let defaults: UserDefaults
     @Binding var isFollowing: Bool
     // Observed by the coordinator, never by a view.
     let positions: @MainActor @Sendable () -> [SessionPosition]

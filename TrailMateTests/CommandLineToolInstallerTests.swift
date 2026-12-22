@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import TrailMate
 
@@ -79,6 +80,19 @@ struct CommandLineToolInstallerTests {
         let leftovers = try FileManager.default.contentsOfDirectory(atPath: fixture.root.path)
         #expect(!leftovers.contains("pwned"))
         #expect(!FileManager.default.fileExists(atPath: "pwned"))
+    }
+
+    // Without its own entitlements file the tool would get those of an app,
+    // the identity among them, which only a provisioning profile may back.
+    @Test func theToolDoesNotClaimAnAppsIdentity() throws {
+        var code: SecStaticCode?
+        var information: CFDictionary?
+        #expect(SecStaticCodeCreateWithPath(CommandLineToolInstaller.live.toolURL as CFURL, [], &code) == errSecSuccess)
+        #expect(SecCodeCopySigningInformation(
+            try #require(code), SecCSFlags(rawValue: kSecCSRequirementInformation), &information) == errSecSuccess)
+        let fields = try #require(information as? [String: Any])
+        let entitlements = fields[kSecCodeInfoEntitlementsDict as String] as? [String: Any]
+        #expect(entitlements?["com.apple.application-identifier"] == nil)
     }
 
     @Test func linkIntoAnotherCopyIsReplacedEvenWhenThatCopyIsGone() async throws {

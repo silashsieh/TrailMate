@@ -105,6 +105,7 @@ verify_sparkle_security_configuration() {
 verify_command_line_tool() {
     local tool="$1/Contents/Helpers/trailmate"
     local signature
+    local entitlements
 
     [ -f "$tool" ] && [ ! -L "$tool" ] && [ -x "$tool" ] \
         || die "The built app does not contain the command-line tool: $tool"
@@ -121,6 +122,15 @@ verify_command_line_tool() {
             || die "The command-line tool is not signed by team $APPLE_TEAM_ID"
         grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' <<< "$signature" \
             || die "The command-line tool is not signed with the hardened runtime"
+        grep -q '^Timestamp=' <<< "$signature" \
+            || die "The command-line tool's signature has no secure timestamp"
+        # Xcode gives a tool without an entitlements file the identity
+        # entitlement of an app, which only a provisioning profile may back.
+        entitlements="$(codesign -d --entitlements - --xml "$tool" 2>/dev/null)" \
+            || die "The command-line tool's entitlements cannot be read"
+        if grep -q '<key>' <<< "$entitlements"; then
+            die "The command-line tool must not have entitlements: $entitlements"
+        fi
     fi
 }
 

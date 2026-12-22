@@ -62,9 +62,12 @@ The project is already wired for the bundled runtime:
   `Contents/Helpers/` by the `Embed Command-Line Tool` phase, which signs it with
   the host app's identity and Hardened Runtime. Its `SKIP_INSTALL` setting must
   stay on, or the archive gains a second product and cannot be exported as an app.
+  It uses the app's empty `TrailMate.entitlements`: without an entitlements file,
+  Xcode signs the tool with `com.apple.application-identifier`, which claims an
+  identity that only a provisioning profile may back.
   `release.sh` stops if the tool is missing or does not run, and in Developer ID
   mode if it lacks a valid Developer ID signature from the right team with
-  Hardened Runtime.
+  Hardened Runtime and a secure timestamp, or has any entitlement.
 - Xcode's user-script sandbox is disabled for this project because the phase
   must discover and rewrite a dynamic set of copied files under
   `CODESIGNING_FOLDER_PATH`. This affects build-script access only; the shipped

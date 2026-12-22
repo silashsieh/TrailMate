@@ -16,7 +16,10 @@ struct SocketLocationTests {
         #expect(SocketLocation.resolve(explicit: "~/t.sock", environment: environment) == NSHomeDirectory() + "/t.sock")
     }
 
-    @Test func blankOverridesAreIgnored() {
-        #expect(SocketLocation.resolve(explicit: "", environment: ["TRAILMATE_SOCKET": " "]) == SocketLocation.appDefault)
+    @Test func blankVariableIsIgnoredButABlankPathIsNot() {
+        #expect(SocketLocation.resolve(environment: ["TRAILMATE_SOCKET": " "]) == SocketLocation.appDefault)
+        #expect(SocketLocation.resolve(environment: ["TRAILMATE_SOCKET": ""]) == SocketLocation.appDefault)
+        // The command line refuses it before it gets this far.
+        #expect(SocketLocation.resolve(explicit: "", environment: ["TRAILMATE_SOCKET": "/tmp/environment.sock"]) == "")
     }
 }

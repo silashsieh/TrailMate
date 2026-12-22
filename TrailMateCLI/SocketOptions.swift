@@ -7,5 +7,13 @@ struct SocketOptions: ParsableArguments {
         valueName: "path"))
     var socket: String?
 
+    // Most likely an unset variable in a script. Falling back to TrailMate's own
+    // socket would move a real iPhone, which naming a socket is there to avoid.
+    func validate() throws {
+        guard socket?.allSatisfy(\.isWhitespace) != true else {
+            throw ValidationError("--socket needs a path, but it is empty.")
+        }
+    }
+
     var client: AppClient { AppClient(socketPath: SocketLocation.resolve(explicit: socket)) }
 }

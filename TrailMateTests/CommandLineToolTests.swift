@@ -244,6 +244,8 @@ struct CommandLineToolTests {
         ["teleport", "north", "2"], ["route", "1,2"], ["seek", "1.5"], ["seek", "-0.5"],
         ["play", "--device", "A B"], ["connect"], ["connect", "-d", "A", "--timeout", "0"],
         ["teleport", "1", "2", "--jsno"], ["fly"],
+        // Not the environment's socket, and never TrailMate's own.
+        ["status", "--socket", ""], ["play", "-d", "A", "--socket", " "], ["mcp", "--socket", ""],
     ])
     func usageErrorsExitWithSixtyFour(arguments: [String]) async throws {
         let outcome = try await trailmate(arguments, socket: Self.absentSocket)

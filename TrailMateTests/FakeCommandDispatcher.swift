@@ -9,6 +9,9 @@ final class FakeCommandDispatcher: CommandDispatching {
     private(set) var commands: [Command] = []
     private(set) var logs: [String] = []
 
+    // Replaces the sequence-numbered answer, for clients that act on replies.
+    var respond: ((Command) -> CommandResponse)?
+
     // When true, dispatch parks until releaseHeldDispatches() — the server's
     // dispatch-timeout path needs a call that never returns on its own.
     var holdDispatch = false
@@ -20,7 +23,7 @@ final class FakeCommandDispatcher: CommandDispatching {
         if holdDispatch {
             await withCheckedContinuation { held.append($0) }
         }
-        return .success(.object(["seq": .int(sequence)]))
+        return respond?(command) ?? .success(.object(["seq": .int(sequence)]))
     }
 
     func addLog(_ message: String) {

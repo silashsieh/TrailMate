@@ -1,0 +1,243 @@
+import Foundation
+import Testing
+@testable import TrailMate
+
+// End to end: the trailmate binary embedded in the test host's app bundle, run
+// as a subprocess the way an agent runs it, against the app's real socket
+// server. Every run names its socket, so none can reach a live TrailMate.
+@MainActor
+struct CommandLineToolTests {
+    private struct Outcome: Equatable, Sendable {
+        var stdout: String
+        var stderr: String
+        var code: Int32
+
+        var status: ExitStatus? { ExitStatus(rawValue: code) }
+    }
+
+    private static let toolURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/trailmate")
+
+    private func trailmate(_ arguments: [String], socket: String) async throws -> Outcome {
+        let toolURL = Self.toolURL
+        return try await offMainActor {
+            let process = Process()
+            process.executableURL = toolURL
+            process.arguments = arguments
+            // Nothing inherited: the test host's injected libraries stay out.
+            // A test build is instrumented for coverage, whose runtime would
+            // otherwise report on stderr that it cannot write its profile.
+            process.environment = ["TRAILMATE_SOCKET": socket, "LLVM_PROFILE_FILE": "/dev/null"]
+            process.standardInput = FileHandle.nullDevice
+            let stdout = Pipe(), stderr = Pipe()
+            process.standardOutput = stdout
+            process.standardError = stderr
+            try process.run()
+            // Neither stream is ever longer than the pipe's buffer here.
+            let output = String(decoding: stdout.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            let errors = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            return Outcome(stdout: output, stderr: errors, code: process.terminationStatus)
+        }
+    }
+
+    private static let absentSocket = "/tmp/TrailMate-Tests-absent/ai.sock"
+
+    // MARK: - Commands
+
+    @Test(arguments: [
+        (["devices"], Command.devices),
+        (["status"], .status),
+        (["connect", "--device", "D"], .connect(udid: "D")),
+        (["disconnect", "--device", "D"], .disconnect(udid: "D")),
+        (["teleport", "25.033", "121.5654", "--device", "D"], .teleport(udid: "D", latitude: 25.033, longitude: 121.5654)),
+        (["teleport", "37.7749", "-122.4194", "-d", "D"], .teleport(udid: "D", latitude: 37.7749, longitude: -122.4194)),
+        (["teleport", "-d", "D", "-33.8568,-70.5"], .teleport(udid: "D", latitude: -33.8568, longitude: -70.5)),
+        (["teleport", "-33.8568, -70.5", "--device=D"], .teleport(udid: "D", latitude: -33.8568, longitude: -70.5)),
+        (["route", "1,-2", "-3,4", "-.5,-6", "-d", "D"], .route(udid: "D", coordinates: [
+            .init(latitude: 1, longitude: -2), .init(latitude: -3, longitude: 4), .init(latitude: -0.5, longitude: -6),
+        ])),
+        (["play", "-d", "D"], .play(udid: "D")),
+        (["pause", "-d", "D"], .pause(udid: "D")),
+        (["stop", "-d", "D"], .stop(udid: "D")),
+        (["seek", "0.5", "-d", "D"], .seek(udid: "D", progress: 0.5)),
+        (["clear", "-d", "D"], .clear(udid: "D")),
+    ])
+    func jsonOutputIsTheAppsReplyAndNothingElse(arguments: [String], command: Command) async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+
+        let outcome = try await trailmate(arguments + ["--json"], socket: app.socketPath)
+
+        #expect(outcome == Outcome(stdout: #"{"data":{"seq":0},"ok":true}"# + "\n", stderr: "", code: 0))
+        #expect(app.dispatcher.commands == [command])
+    }
+
+    @Test func plainOutputSaysAcceptedAndPointsToStatus() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        let outcome = try await trailmate(["teleport", "37.7749", "-122.4194", "-d", "D"], socket: app.socketPath)
+        #expect(outcome == Outcome(
+            stdout: "Accepted: teleport to 37.7749 -122.4194. Run 'trailmate status' to see the result.\n",
+            stderr: "", code: 0))
+    }
+
+    @Test func plainStatusDescribesEachDevice() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        var moving = RunningCommandServer.device("A", connected: true, state: "connected")
+        moving.merge([
+            "latitude": .double(37.7749), "longitude": .double(-122.4194), "hasRoute": .bool(true),
+            "playback": .string("playing"), "progress": .double(0.421), "recording": .bool(true),
+        ]) { $1 }
+        app.serve(devices: [moving, RunningCommandServer.device("B", connected: false, state: "error", error: "No tunnel")])
+
+        let outcome = try await trailmate(["status"], socket: app.socketPath)
+
+        #expect(outcome == Outcome(stdout: """
+            iPhone A (A): connected, at 37.7749, -122.4194, route playing at 42%, recording
+            iPhone B (B): error: No tunnel
+
+            """, stderr: "", code: 0))
+    }
+
+    @Test func socketOptionWinsOverTheEnvironment() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        let outcome = try await trailmate(["status", "--json", "--socket", app.socketPath], socket: Self.absentSocket)
+        #expect(outcome.status == .accepted)
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    // MARK: - Leaving out --device
+
+    @Test func onlyConnectedDeviceIsUsedAndNamedOnStderr() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: false), RunningCommandServer.device("B", connected: true)])
+
+        let outcome = try await trailmate(["play", "--json"], socket: app.socketPath)
+
+        #expect(outcome == Outcome(
+            stdout: #"{"ok":true}"# + "\n", stderr: "Using iPhone B (B), the only connected device.\n", code: 0))
+        #expect(app.dispatcher.commands == [.status, .play(udid: "B")])
+    }
+
+    @Test func severalConnectedDevicesAreListedAndNoneIsMoved() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true), RunningCommandServer.device("B", connected: true)])
+
+        let outcome = try await trailmate(["teleport", "1", "2"], socket: app.socketPath)
+
+        #expect(outcome.status == .deviceNotChosen)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr.contains("A  iPhone A\n") && outcome.stderr.contains("B  iPhone B\n"))
+        #expect(app.dispatcher.commands == [.status])
+    }
+
+    // MARK: - connect --wait
+
+    @Test func connectWaitPrintsTheStatusThatSettledIt() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true, state: "connected")])
+        let outcome = try await trailmate(["connect", "-d", "A", "--wait"], socket: app.socketPath)
+        #expect(outcome == Outcome(stdout: "iPhone A (A): connected, no simulated location\n", stderr: "", code: 0))
+        #expect(app.dispatcher.commands == [.connect(udid: "A"), .status])
+    }
+
+    @Test func connectWaitFailureKeepsTheLastStatusOnStdout() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: false, state: "error", error: "No tunnel")])
+        let outcome = try await trailmate(["connect", "-d", "A", "--wait", "--json"], socket: app.socketPath)
+        #expect(outcome.status == .notConnected)
+        #expect(outcome.stderr == "Error: A did not connect: No tunnel.\n")
+        #expect(outcome.stdout == #"{"data":{"devices":[{"connected":false,"error":"No tunnel","name":"iPhone A","state":"error","udid":"A"}],"protocol":1},"ok":true}"# + "\n")
+    }
+
+    // MARK: - Failures
+
+    @Test(arguments: [true, false])
+    func refusalExitsWithOneAndExplainsItself(json: Bool) async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.dispatcher.respond = { _ in .failure(code: "no_route", message: "no route loaded to play") }
+        let outcome = try await trailmate(["play", "-d", "D"] + (json ? ["--json"] : []), socket: app.socketPath)
+        #expect(outcome == Outcome(
+            stdout: json ? #"{"code":"no_route","error":"no route loaded to play","ok":false}"# + "\n" : "",
+            stderr: "Error: no route loaded to play (no_route)\n", code: 1))
+    }
+
+    @Test func absentAppAndStaleSocketExitWithTwo() async throws {
+        let absent = try await trailmate(["status", "--json"], socket: Self.absentSocket)
+        #expect(absent.status == .unreachable)
+        #expect(absent.stdout.isEmpty)
+        #expect(absent.stderr.contains("Enable AI control"))
+
+        let stalePath = try ScriptedSocketServer.leaveStaleSocket()
+        defer { unlink(stalePath) }
+        let stale = try await trailmate(["play"], socket: stalePath)
+        #expect(stale.status == .unreachable)
+        #expect(stale.stdout.isEmpty)
+        #expect(stale.stderr.contains("nothing is listening"))
+    }
+
+    @Test func incompatiblePeersExitWithThree() async throws {
+        for (greeting, message) in [
+            (#"{"data":{"protocol":99,"service":"trailmate"},"ok":true}"#, "protocol version 99"),
+            (#"{"data":{"protocol":1,"service":"other"},"ok":true}"#, "is not TrailMate"),
+        ] {
+            let peer = try ScriptedSocketServer([.send(greeting + "\n"), .waitForHangUp])
+            defer { peer.shutDown() }
+            let outcome = try await trailmate(["status"], socket: peer.path)
+            #expect(outcome.status == .incompatible)
+            #expect(outcome.stdout.isEmpty)
+            #expect(outcome.stderr.contains(message))
+        }
+    }
+
+    @Test func hangingUpMidReplyExitsWithFour() async throws {
+        let peer = try ScriptedSocketServer([ScriptedSocketServer.greeting, .receiveLine, .send(#"{"ok":tr"#)])
+        defer { peer.shutDown() }
+        let outcome = try await trailmate(["status", "--json"], socket: peer.path)
+        #expect(outcome.status == .outcomeUnknown)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr.contains("closed the connection"))
+    }
+
+    // Checked against an absent app: a wrong command line is reported as one
+    // before anything is sent.
+    @Test(arguments: [
+        ["teleport", "121.5", "25.0"], ["teleport", "1", "2", "3"], ["teleport", "1", "2", "3", "4"],
+        ["teleport", "north", "2"], ["route", "1,2"], ["seek", "1.5"], ["seek", "-0.5"],
+        ["play", "--device", "A B"], ["connect"], ["connect", "-d", "A", "--timeout", "0"],
+        ["teleport", "1", "2", "--jsno"], ["fly"],
+    ])
+    func usageErrorsExitWithSixtyFour(arguments: [String]) async throws {
+        let outcome = try await trailmate(arguments, socket: Self.absentSocket)
+        #expect(outcome.status == .usage)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr.hasPrefix("Error: "))
+    }
+
+    // MARK: - Help
+
+    @Test func helpCoversEveryCommandAndExitCode() async throws {
+        let help = try await trailmate(["--help"], socket: Self.absentSocket)
+        #expect(help.code == 0)
+        for command in ["devices", "status", "connect", "disconnect", "teleport", "route",
+                        "play", "pause", "stop", "seek", "clear"] {
+            #expect(help.stdout.contains("\n  \(command) "), "\(command) is missing")
+        }
+        for status in ExitStatus.allCases {
+            #expect(help.stdout.contains("\(status.rawValue) ") && help.stdout.contains(status.summary))
+        }
+    }
+
+    @Test func versionIsTheAppsVersion() async throws {
+        let app = try #require(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
+        let outcome = try await trailmate(["--version"], socket: Self.absentSocket)
+        #expect(outcome.stdout == "\(app) (protocol \(AIProtocol.version))\n")
+    }
+}

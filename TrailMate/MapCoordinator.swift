@@ -48,6 +48,10 @@ final class MapCoordinator: NSObject, MKMapViewDelegate, NSGestureRecognizerDele
         longPress.minimumPressDuration = 0.5
         for recognizer in [longPress, draw] {
             recognizer.delegate = self
+            // On by default for these two, and AppKit then holds back every kind of
+            // event, keys included, and drops them once the gesture succeeds: a
+            // steering key let go during a press, or Esc during a stroke.
+            recognizer.delaysPrimaryMouseButtonEvents = false
             map.addGestureRecognizer(recognizer)
         }
         camera.show(MapCameraPersistence.loadRegion(from: parent.defaults), in: map, animated: false)

@@ -18,32 +18,64 @@ extension HostedMapAreaTests {
 
         // The point of the whole surface: a position tick reaches the dot without a
         // pass over the map scene. updateNSView writes the insets on every pass, so
-        // wrong ones that survive show that none happened.
+        // wrong ones that survive show that none happened. A recorded playback is
+        // the tick that writes the most.
         @Test func aPositionTickMovesTheDotWithoutUpdatingTheScene() async throws {
             let area = try await MapAreaWindow()
             let map = try #require(area.map)
             let host = try #require(map.superview as? MapHostView)
             let state = area.app.simState
-            state.moveMapDot(to: point(25.03, 121.56))
-            #expect(await dotArrives(at: point(25.03, 121.56), in: area))
+            let start = point(25.03, 121.56)
+            await area.app.loadDrawnRoute([start, point(25.05, 121.56)])
+            area.app.toggleRecording()
+            #expect(await area.wait { state.isRecording })
+            area.app.startPlayback()
+            #expect(await area.wait { state.navigationPlaybackState == .playing })
+            #expect(await dotArrives(at: start, in: area))
 
             let marked = EdgeInsets(top: 1, leading: 2, bottom: 3, trailing: 4)
             host.contentInsets = marked
-            for step in 1...5 {
-                let position = point(25.03 + Double(step) * 0.0001, 121.56)
-                state.moveMapDot(to: position)
-                state.simulatedCoordinate = position
-                state.navigationProgress = Double(step) / 10
-                state.recordingPointCount = step
-                #expect(await dotArrives(at: position, in: area))
-                await area.settle(.milliseconds(40))
+            var moves = 0
+            for _ in 1...20 {
+                let before = state.mapCoordinate
+                await tick(area)
+                if !CLLocationCoordinate2D.isSame(before, state.mapCoordinate) { moves += 1 }
+                #expect(await dotArrives(at: state.mapCoordinate, in: area))
             }
+            #expect(moves >= 5)
+            #expect(state.navigationProgress > 0)
+            #expect(state.recordingPointCount > 0)
+            #expect(!CLLocationCoordinate2D.isSame(state.simulatedCoordinate, start))
             #expect(host.contentInsets == marked)
 
             // Control: an edit does make a pass.
             area.app.toCoordinate = point(25.04, 121.57)
             #expect(await area.wait { host.contentInsets != marked })
             #expect(pinTitles(on: map) == [String(localized: "End")])
+            await area.finish()
+        }
+
+        // MARK: - Pins
+
+        // A selected pin grows to twice its size and covers the map around it.
+        @Test func clickingAPinSelectsNothing() async throws {
+            let area = try await MapAreaWindow()
+            let map = try #require(area.map)
+            let start = point(25.04, 121.565), dot = point(25.03, 121.565)
+            area.app.fromCoordinate = start
+            area.app.teleport(to: dot)
+            #expect(await dotArrives(at: dot, in: area))
+            #expect(await area.wait { map.annotations.count == 2 && map.annotations.allSatisfy { map.view(for: $0) != nil } })
+            await area.settle()
+
+            // The marker's balloon is above its coordinate; the dot is on it.
+            for (coordinate, above) in [(start, CGFloat(20)), (start, 2), (dot, 0)] {
+                var spot = map.convert(map.convert(coordinate, toPointTo: map), to: nil)
+                spot.y += above
+                await click(spot, in: area)
+                await area.settle(.milliseconds(400))
+                #expect(map.selectedAnnotations.isEmpty)
+            }
             await area.finish()
         }
 
@@ -162,6 +194,31 @@ extension HostedMapAreaTests {
             await area.finish()
         }
 
+        // The recognizers that watch the mouse must not hold back the keyboard: a
+        // key-up lost during a press leaves the dot walking with no key down.
+        @Test func aSteeringKeyReleasedDuringALongPressStopsTheDot() async throws {
+            let area = try await MapAreaWindow()
+            let map = try #require(area.map)
+            area.app.teleport(to: point(25.03, 121.56))
+            #expect(await dotArrives(at: point(25.03, 121.56), in: area))
+            func latitude() -> Double { area.app.simState.simulatedCoordinate?.latitude ?? 0 }
+
+            area.key(.keyDown, "w", code: 13)
+            await area.settle(.milliseconds(40))
+            for _ in 0..<5 { await tick(area) }
+            #expect(latitude() > 25.03)
+            await longPress(in: area, map: map) { area.key(.keyUp, "w", code: 13) }
+
+            var ticksAtRest = 0
+            for _ in 0..<60 where ticksAtRest < 10 {
+                let before = latitude()
+                await tick(area)
+                ticksAtRest = latitude() == before ? ticksAtRest + 1 : 0
+            }
+            #expect(ticksAtRest == 10)
+            await area.finish()
+        }
+
         // MARK: - Drawing
 
         @Test func aDrawnStrokeBecomesARouteAndEndsDrawMode() async throws {
@@ -207,15 +264,39 @@ extension HostedMapAreaTests {
             await area.finish()
         }
 
+        // Esc while the button is still down gives the stroke up.
+        @Test func escapeDuringAStrokeKeepsTheOldRoute() async throws {
+            let area = try await MapAreaWindow()
+            let map = try #require(area.map)
+            await area.app.loadDrawnRoute([point(25.03, 121.56), point(25.04, 121.57)])
+            #expect(await area.wait { map.overlays.count == 1 })
+            try await enterDrawMode(in: area, map: map)
+
+            area.mouse(.leftMouseDown, at: spot)
+            await dragged(from: spot, by: [16, 32, 48, 64], in: area)
+            #expect(await area.wait { map.overlays.count == 2 })
+            area.key(.keyDown, "\u{1b}", code: 53)
+            area.key(.keyUp, "\u{1b}", code: 53)
+            #expect(await area.wait { map.isScrollEnabled && map.overlays.count == 1 })
+            await dragged(from: spot, by: [80, 96, 112], in: area)
+            area.mouse(.leftMouseUp, at: NSPoint(x: spot.x + 112, y: spot.y))
+            await area.settle()
+
+            #expect(area.app.routeCoordinates.count == 2)
+            #expect(map.overlays.count == 1)
+            await area.finish()
+        }
+
         // MARK: - Helpers
 
         private func point(_ latitude: Double, _ longitude: Double) -> CLLocationCoordinate2D {
             CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
         }
 
-        private func dotArrives(at coordinate: CLLocationCoordinate2D, in area: MapAreaWindow) async -> Bool {
+        // Read again on every try, because a late tick may move the target.
+        private func dotArrives(at coordinate: @autoclosure () -> CLLocationCoordinate2D?, in area: MapAreaWindow) async -> Bool {
             await area.wait {
-                area.map?.annotations.contains { $0 is DotPin && CLLocationCoordinate2D.isSame($0.coordinate, coordinate) } == true
+                area.map?.annotations.contains { $0 is DotPin && CLLocationCoordinate2D.isSame($0.coordinate, coordinate()) } == true
             }
         }
 
@@ -233,21 +314,31 @@ extension HostedMapAreaTests {
         // Holds until our recognizer (MapKit has its own) has seen the press. A
         // fixed time is not enough: on a busy main thread the mouse-up can
         // overtake its timer.
-        private func longPress(in area: MapAreaWindow, map: MKMapView) async {
+        private func longPress(in area: MapAreaWindow, map: MKMapView, whileDown: () -> Void = {}) async {
             area.mouse(.leftMouseDown, at: spot)
             let press = map.gestureRecognizers.first { $0 is NSPressGestureRecognizer && $0.delegate is MapCoordinator }
             #expect(await area.wait { press?.state == .began || press?.state == .changed })
+            whileDown()
             area.mouse(.leftMouseUp, at: spot)
         }
 
         private func drag(from start: NSPoint, byX distance: CGFloat, in area: MapAreaWindow) async {
             area.mouse(.leftMouseDown, at: start)
             await area.settle(.milliseconds(20))
-            for step in 1...10 {
-                area.mouse(.leftMouseDragged, at: NSPoint(x: start.x + distance * CGFloat(step) / 10, y: start.y))
+            await dragged(from: start, by: (1...10).map { distance * CGFloat($0) / 10 }, in: area)
+            area.mouse(.leftMouseUp, at: NSPoint(x: start.x + distance, y: start.y))
+        }
+
+        private func dragged(from start: NSPoint, by offsets: [CGFloat], in area: MapAreaWindow) async {
+            for offset in offsets {
+                area.mouse(.leftMouseDragged, at: NSPoint(x: start.x + offset, y: start.y))
                 await area.settle(.milliseconds(20))
             }
-            area.mouse(.leftMouseUp, at: NSPoint(x: start.x + distance, y: start.y))
+        }
+
+        private func tick(_ area: MapAreaWindow) async {
+            area.session.simulationClock.advance(by: .milliseconds(100))
+            await area.settle(.milliseconds(20))
         }
 
         // The draw button is the last chip, and its place depends on the language,
@@ -282,21 +373,17 @@ extension HostedMapAreaTests {
         private func holdingWMovesNorth(in area: MapAreaWindow) async -> Bool {
             let start = area.app.simState.simulatedCoordinate?.latitude ?? 0
             func metersMoved() -> Double { ((area.app.simState.simulatedCoordinate?.latitude ?? 0) - start) * 111_000 }
-            func tick() async {
-                area.session.simulationClock.advance(by: .milliseconds(100))
-                await area.settle(.milliseconds(20))
-            }
             area.key(.keyDown, "w", code: 13)
             var ticks = 0
             while metersMoved() < 0.5, ticks < 30 {
-                await tick()
+                await tick(area)
                 ticks += 1
             }
             let moved = metersMoved() >= 0.5
             area.key(.keyUp, "w", code: 13)
             await area.settle()
             // Come to rest before anyone measures again.
-            for _ in 0..<3 { await tick() }
+            for _ in 0..<3 { await tick(area) }
             return moved
         }
     }

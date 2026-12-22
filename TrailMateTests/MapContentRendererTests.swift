@@ -9,7 +9,7 @@ import Testing
 // an overlay or annotation that is replaced makes MapKit rebuild and redraw it.
 @MainActor
 struct MapContentRendererTests {
-    private let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 400, height: 400))
+    private let map = TestMaps.keep(MKMapView(frame: CGRect(x: 0, y: 0, width: 400, height: 400)))
     private let renderer = MapContentRenderer()
     private let a = UUID()
     private let b = UUID()
@@ -47,6 +47,25 @@ struct MapContentRendererTests {
         renderer.apply(MapScene(sessions: [session(a, version: 3, route: []), session(b, color: .blue, route: lineB)]), positions: [:], to: map)
         #expect(line(.red) == nil)
         #expect(line(.blue) === oldB)
+    }
+
+    // Where routes overlap, the last one drawn hides the others, so the order must
+    // not depend on which was edited last.
+    @Test func routesAreDrawnInSessionOrder() {
+        let ids = (0..<5).map { _ in UUID() }
+        let colors: [Color] = [.red, .blue, .green, .orange, .purple]
+        func sessions(versions: [Int], empty: Int? = nil) -> [MapScene.Session] {
+            ids.indices.map { session(ids[$0], color: colors[$0], version: versions[$0], route: $0 == empty ? [] : lineA) }
+        }
+        var drawn: [Color] { map.overlays(in: .aboveRoads).compactMap { ($0 as? RouteLine)?.color } }
+
+        renderer.apply(MapScene(sessions: sessions(versions: [1, 1, 1, 1, 1], empty: 3)), positions: [:], to: map)
+        #expect(drawn == [.red, .blue, .green, .purple])
+        // Edits at both ends and in the middle, and a route where there was none.
+        renderer.apply(MapScene(sessions: sessions(versions: [2, 1, 2, 2, 1])), positions: [:], to: map)
+        #expect(drawn == colors)
+        renderer.apply(MapScene(sessions: sessions(versions: [2, 1, 2, 2, 2])), positions: [:], to: map)
+        #expect(drawn == colors)
     }
 
     @Test func selectionRestylesInPlace() throws {
@@ -158,8 +177,12 @@ struct MapContentRendererTests {
         let pin = try #require(pins.first.flatMap { renderer.view(for: $0) } as? MKMarkerAnnotationView)
         #expect(pin.markerTintColor == .systemGreen)
         #expect(pin.glyphImage != nil)
+        // Titles give way where they would overlap; the pins stay.
+        #expect(pin.titleVisibility == .adaptive)
         for view in [dot, pin] {
             #expect(view.displayPriority == .required)
+            // A selected pin doubles in size and stays that way.
+            #expect(!view.isEnabled)
             #expect(view.hitTest(NSPoint(x: view.frame.midX, y: view.frame.midY)) == nil)
         }
         #expect(dot.zPriority == .max)

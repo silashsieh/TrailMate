@@ -43,19 +43,25 @@ final class MapContentRenderer {
     }
 
     private func applyRoutes(_ sessions: [MapScene.Session], to map: MKMapView) {
-        let wanted = Dictionary(uniqueKeysWithValues: sessions.filter { !$0.route.isEmpty }.map { ($0.id, $0) })
-        for (id, line) in routes where wanted[id]?.routeVersion != line.version {
+        let wanted = sessions.filter { !$0.route.isEmpty }
+        for (id, line) in routes where !wanted.contains(where: { $0.id == id && $0.routeVersion == line.version }) {
             map.removeOverlay(line)
             routes[id] = nil
         }
-        for (id, session) in wanted {
-            guard let line = routes[id] else {
+        for (index, session) in wanted.enumerated() {
+            guard let line = routes[session.id] else {
                 let line = RouteLine(coordinates: session.route, count: session.route.count)
                 line.version = session.routeVersion
                 line.color = session.color
                 line.isSelected = session.isSelected
-                routes[id] = line
-                map.addOverlay(line, level: .aboveRoads)
+                routes[session.id] = line
+                // Always drawn in session order. Where routes overlap, a replaced
+                // one would otherwise come out on top.
+                if let above = wanted[(index + 1)...].lazy.compactMap({ self.routes[$0.id] }).first {
+                    map.insertOverlay(line, below: above)
+                } else {
+                    map.addOverlay(line, level: .aboveRoads)
+                }
                 continue
             }
             if line.color != session.color || line.isSelected != session.isSelected {
@@ -160,12 +166,13 @@ nonisolated final class DotPin: NSObject, MKAnnotation {
 }
 
 // Neither pin view takes clicks: a drag, press or right-click that starts on a
-// pin belongs to the map.
+// pin belongs to the map, which is what hitTest is for. MapKit does not ask it
+// when it selects a pin; only a disabled view is left alone.
 final class MarkerPinView: MKMarkerAnnotationView {
     override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) {
         super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        isEnabled = false
         displayPriority = .required
-        titleVisibility = .visible
         animatesWhenAdded = false
         guard let marker = (annotation as? MarkerPin)?.marker else { return }
         markerTintColor = marker.tint
@@ -191,6 +198,7 @@ final class DotPinView: MKAnnotationView {
         wantsLayer = true
         layer?.addSublayer(ring)
         layer?.addSublayer(fill)
+        isEnabled = false
         displayPriority = .required
         zPriority = .max
         restyle()

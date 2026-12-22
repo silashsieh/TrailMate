@@ -96,6 +96,11 @@ final class SimulationStateBridge {
     var recordingPointCount: Int = 0
     var isRecording: Bool = false
 
+    // Position for the map dot only, at 5-10 Hz. SwiftUI views must not read
+    // it: one that does re-evaluates on every move. They read
+    // simulatedCoordinate, which is throttled for them.
+    private(set) var mapCoordinate: CLLocationCoordinate2D?
+
     // Joystick-only snapshots arrive at 10 Hz; persisting the position needs
     // none of that resolution, so writes are throttled here. The final
     // position at quit is saved unconditionally by the AppDelegate.
@@ -103,6 +108,10 @@ final class SimulationStateBridge {
 
     init(defaults: UserDefaults = AppProcessConfiguration.current.defaults) {
         self.defaults = defaults
+    }
+
+    func moveMapDot(to coordinate: CLLocationCoordinate2D?) {
+        if !CLLocationCoordinate2D.isSame(mapCoordinate, coordinate) { mapCoordinate = coordinate }
     }
 
     func persistPositionThrottled() {

@@ -61,7 +61,12 @@ final class DeviceSession: Identifiable {
     var fromCoordinate: CLLocationCoordinate2D?
     var toCoordinate: CLLocationCoordinate2D?
     var stops: [RouteStop] = []
-    var routeCoordinates: [CLLocationCoordinate2D] = []
+    var routeCoordinates: [CLLocationCoordinate2D] = [] {
+        didSet { routeVersion &+= 1 }
+    }
+    // Lets the map tell whether a route changed without comparing thousands of
+    // vertices. Every route source writes routeCoordinates, so all of them bump it.
+    private(set) var routeVersion = 0
     var isCalculatingRoute = false
 
     private var daemonBridge: (any SimulationBackend)?

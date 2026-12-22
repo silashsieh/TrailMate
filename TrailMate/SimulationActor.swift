@@ -75,6 +75,11 @@ actor SimulationActor {
     // position. These two say what the bridge still has to hear about.
     private var lastPublishedPlaybackState: NavigationEngine.PlaybackState = .idle
     private var movedLastTick = false
+    // The map dot is paced by counting ticks, not by comparing times: a 200 ms
+    // threshold against a 100 ms loop drifts between every second and every
+    // third tick. Two ticks is 5 Hz.
+    private static let playbackTicksPerMapMove = 2
+    private var playbackTick = 0
     private var lastDeviationCheck: MonotonicTimeSource.Instant?
     private var deviationStartedAt: MonotonicTimeSource.Instant?
 
@@ -481,6 +486,8 @@ actor SimulationActor {
         movedLastTick = true
 
         if nav.playbackState == .playing {
+            playbackTick &+= 1
+            if playbackTick.isMultiple(of: Self.playbackTicksPerMapMove) { pushMapCoordinate(pos) }
             await maybeCheckDeviation(pos: pos)
         } else if nav.playbackState != lastPublishedPlaybackState {
             // The route ended inside this tick. Unthrottled: a dropped push
@@ -492,6 +499,7 @@ actor SimulationActor {
             // so SwiftUI sees the moving coordinate. Without this push, emit()
             // keeps streaming SETQ to the device but simulatedCoordinate on
             // the bridge stays frozen on whatever startJoystick last pushed.
+            pushMapCoordinate(pos)
             deviationStartedAt = nil
             await pushSnapshot(routeDeviationMeters: 0)
         }
@@ -554,6 +562,14 @@ actor SimulationActor {
         )
     }
 
+    // Moves the map dot and nothing else, so it can run faster than the
+    // snapshots SwiftUI observes. Not reported to snapshotObserver, which
+    // counts those.
+    private func pushMapCoordinate(_ coordinate: CLLocationCoordinate2D) {
+        let bridge = self.bridge
+        Task { @MainActor in bridge.moveMapDot(to: coordinate) }
+    }
+
     // Throttled push for the hot path. Playback remains at 2 Hz to keep
     // MapArea from rebuilding the route MapPolyline on every tick; active
     // non-playing motion is capped at 10 Hz. The backend still gets every SETQ
@@ -570,8 +586,11 @@ actor SimulationActor {
         let snap = makeSnapshot(routeDeviationMeters: routeDeviationMeters)
         lastPublishedPlaybackState = snap.navigationPlaybackState
         snapshotObserver?(snap)
+        // During playback the tick count paces the map dot. These pushes fall
+        // between its moves and would add their own: 6.5 Hz instead of 5.
+        let movesMapDot = snap.navigationPlaybackState != .playing
         let bridge = self.bridge
-        Task { @MainActor in bridge.apply(snap) }
+        Task { @MainActor in bridge.apply(snap, movesMapDot: movesMapDot) }
     }
 
     // Unthrottled push for state transitions (start/stop/pause/teleport/etc.).
@@ -637,8 +656,15 @@ actor SimulationActor {
 // MARK: - MainActor side: snapshot apply
 
 @MainActor extension SimulationStateBridge {
-    func apply(_ snap: SimSnapshot) {
-        simulatedCoordinate = snap.simulatedCoordinate
+    // Only the coordinate needs a guard: the @Observable macro skips equal
+    // writes for Equatable fields, and CLLocationCoordinate2D isn't one. Moving
+    // the map dot here is what makes teleport, stop, clear and seek reach it at
+    // once.
+    func apply(_ snap: SimSnapshot, movesMapDot: Bool = true) {
+        if !CLLocationCoordinate2D.isSame(simulatedCoordinate, snap.simulatedCoordinate) {
+            simulatedCoordinate = snap.simulatedCoordinate
+        }
+        if movesMapDot { moveMapDot(to: snap.simulatedCoordinate) }
         persistPositionThrottled()
         navigationPlaybackState = snap.navigationPlaybackState
         navigationProgress = snap.navigationProgress

@@ -302,6 +302,7 @@ struct SimulationLoopTests {
             #expect(h.bridge.navigationPlaybackState == .idle)
             let dot = try #require(h.bridge.simulatedCoordinate)
             #expect(Self.distanceMeters(dot, from: route[1]) < 0.05)
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, dot))
             #expect(h.bridge.navigationProgress == 1)
         }
     }
@@ -352,11 +353,99 @@ struct SimulationLoopTests {
             #expect(abs(Self.eastMeters(of: position, from: dot) - 4) < 0.01)
             let shown = try #require(h.bridge.simulatedCoordinate)
             #expect(Self.distanceMeters(shown, from: position) < 0.001)
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, shown))
 
             // One closing push, not a stream of them.
             h.snapshots.reset()
             await h.advance(by: .seconds(1))
             #expect(h.snapshots.pushes.isEmpty)
+        }
+    }
+
+    // MARK: - Map dot
+
+    // Playback moves the dot on every second tick exactly (5 Hz). The 2 Hz
+    // display pushes land on odd ticks as well and must not add moves of their
+    // own; map moves in turn stay out of the display pushes.
+    @Test func playbackMovesTheMapDotOnEverySecondTick() async throws {
+        try await withHarness { h in
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            await h.sim.loadRoute(coordinates: Self.northRoute(from: origin, meters: 5_000), baseSpeed: 10, resetStart: true)
+            let backend = EmitRecordingBackend(clock: h.clock)
+            await h.sim.attach(backend: backend)
+            await h.sim.play(multiplier: 1)
+            await h.flushBridge()
+            backend.reset()
+            h.snapshots.reset()
+
+            let moves = await h.mapDotMoves(ticks: 40)
+
+            #expect(moves.map(\.at) == (1...20).map { Duration.milliseconds(200 * $0) })
+            for move in moves {
+                let emitted = try #require(backend.emits.first { $0.at == move.at })
+                #expect(CLLocationCoordinate2D.isSame(move.coordinate, emitted.coordinate))
+            }
+            #expect(h.snapshots.pushes.count <= 8)   // 4 s at the 2 Hz cap
+            #expect(!h.snapshots.pushes.isEmpty)
+        }
+    }
+
+    // Steering moves the dot on every tick. A 50 Hz loop separates that from the
+    // display pushes, which stay capped at 10 Hz.
+    @Test func joystickMovesTheMapDotOnEveryTickWithoutExtraDisplayPushes() async throws {
+        let timing = SimulationTiming(
+            aggregatorDeltaTime: 0.02,
+            aggregatorInterval: .milliseconds(20),
+            scrubEmitInterval: .milliseconds(20),
+            playbackSnapshotInterval: SimulationTiming.production.playbackSnapshotInterval,
+            activeSnapshotInterval: SimulationTiming.production.activeSnapshotInterval
+        )
+        try await withHarness(timing: timing) { h in
+            await h.sim.teleport(to: CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654))
+            await h.sim.startJoystick(baseSpeed: 10)
+            await h.sim.updateStickInput(x: 1, y: 0)
+            await h.flushBridge()
+            h.snapshots.reset()
+
+            let moves = await h.mapDotMoves(ticks: 50)
+
+            #expect(moves.map(\.at) == (1...50).map { Duration.milliseconds(20 * $0) })
+            #expect(h.snapshots.pushes.count == 10)
+        }
+    }
+
+    // Jumps and clears reach the dot without waiting for a tick, including the
+    // ones made while a route is playing or held under the scrubber.
+    @Test func jumpsAndClearsMoveTheMapDotAtOnce() async throws {
+        try await withHarness { h in
+            let dot = CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654)
+            await h.sim.teleport(to: dot)
+            await h.flushBridge()
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, dot))
+
+            await h.sim.clearForLocationCleared()
+            await h.flushBridge()
+            #expect(h.bridge.mapCoordinate == nil)
+
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            let route = Self.northRoute(from: origin, meters: 1_000)
+            await h.sim.loadRoute(coordinates: route, baseSpeed: 10, resetStart: true)
+            await h.sim.play(multiplier: 1)
+            await h.sim.seek(toProgress: 0.5)
+            await h.flushBridge()
+            let sought = try #require(h.bridge.mapCoordinate)
+            #expect(abs(Self.northMeters(of: sought, from: origin) - 500) < 0.01)
+
+            await h.sim.beginScrub()
+            await h.sim.scrub(toProgress: 0.75)
+            await h.flushBridge()
+            let scrubbed = try #require(h.bridge.mapCoordinate)
+            #expect(abs(Self.northMeters(of: scrubbed, from: origin) - 750) < 0.01)
+            #expect(!(await h.sim.isPlaybackIdle))
+
+            await h.sim.stopPlayback()
+            await h.flushBridge()
+            #expect(h.bridge.mapCoordinate == nil)
         }
     }
 
@@ -515,6 +604,22 @@ struct SimulationLoopTests {
         // actor has pushed so far is queued ahead of this one.
         func flushBridge() async {
             await Task { @MainActor in }.value
+        }
+
+        // Runs one loop interval at a time and notes each tick on which the map
+        // dot changed, with the time since the call.
+        func mapDotMoves(ticks: Int) async -> [(at: Duration, coordinate: CLLocationCoordinate2D?)] {
+            let start = clock.now
+            var moves: [(at: Duration, coordinate: CLLocationCoordinate2D?)] = []
+            for _ in 0..<ticks {
+                let before = bridge.mapCoordinate
+                await advance(by: step)
+                await flushBridge()
+                if !CLLocationCoordinate2D.isSame(before, bridge.mapCoordinate) {
+                    moves.append((at: clock.now - start, coordinate: bridge.mapCoordinate))
+                }
+            }
+            return moves
         }
 
         // Events cross an AsyncStream to the drain task, so give it a moment.

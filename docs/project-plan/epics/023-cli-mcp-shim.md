@@ -2,7 +2,7 @@
 type: epic
 id: 023
 title: trailmate CLI + stdio MCP shim (AI integration follow-up)
-status: open
+status: in-progress
 milestone: v2.4.0
 issue: 54
 opened: 2026-06-19
@@ -54,11 +54,13 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
 
 ## Stories
 <!-- Carried forward from 019's deferred stories. -->
-- [ ] `trailmate` CLI: separate `swift-argument-parser` executable target, embedded in
-      `Contents/Helpers/`, PATH symlink installer (VS Code pattern), `--json`/stderr split,
-      distinct exit codes, agent-quality `--help`.
-- [ ] CLI packaging in `packaging/build.sh` + re-sign under the host identity (ad-hoc when no
-      Developer ID).
+- [x] `trailmate` CLI: separate `swift-argument-parser` executable target, embedded in
+      `Contents/Helpers/`, `--json`/stderr split, distinct exit codes, agent-quality `--help`.
+- [ ] PATH symlink installer (VS Code pattern). Built and tested in temporary directories; the
+      real administrator prompt has not been tried by hand.
+- [ ] CLI packaging, signed under the host identity (ad-hoc when no Developer ID). Done by the
+      app target's embed phase rather than `packaging/build.sh`, and checked by `release.sh`.
+      The ad-hoc build passes; the Developer ID build has not been run.
 - [ ] stdio MCP shim: hand-rolled JSON-RPC 2.0 (initialize / tools-list / tools-call,
       < 500 lines, zero deps), spawned by the AI client, relaying to the same socket;
       registered via a stable symlink, not a bundle path.
@@ -68,12 +70,8 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
 
 ## Open questions
 
-- CLI symlink distribution: where on PATH, and how to handle the unsigned/ad-hoc case
-  cleanly for a build-from-source user.
-- MCP shim lifecycle: spawned-per-session vs long-lived; how it discovers the socket path
-  (and what it reports when the app is off / AI control disabled).
-- Ship order: CLI first then MCP shim, per [[019-ai-integration]]'s "CLI first, MCP shim
-  second" decision — or both together.
+None open. The three questions this epic started with (where the symlink goes, how the MCP
+server finds the socket, and the ship order) are answered under Decisions.
 
 ## Decisions made along the way
 <!-- Pre-seeded from [[019-ai-integration]]; the full rationale lives there. -->
@@ -89,14 +87,67 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
   [[014-readme-screenshots]], leaving v2.3.0 as the correctness/coverage release (033, 039,
   040). GitHub issue #54 re-milestoned to match.
 
+Decided at the start of the build (2026-12-22):
+
+- **One executable, `trailmate`; the MCP server is its `trailmate mcp` subcommand.** One
+  binary, one signature, one symlink. Both halves ship in v2.4.0, CLI first. The MCP code is
+  still hand-rolled JSON-RPC without an MCP SDK, in under 500 lines.
+- **The Xcode target and module are named `TrailMateCLI`, with `PRODUCT_NAME = trailmate`.**
+  macOS volumes are case-insensitive by default, so a target named `trailmate` would share its
+  `.build` folder and `.swiftmodule` with the app target `TrailMate`.
+- **swift-argument-parser for the CLI target only, pinned to an exact version** as Sparkle is.
+  The app target does not link it.
+- **Embedded at `TrailMate.app/Contents/Helpers/trailmate`**, signed on copy with the app's
+  identity and hardened runtime.
+- **Installed by an explicit button in Settings > AI Control**, which links
+  `/usr/local/bin/trailmate` to the embedded tool (the VS Code pattern). Administrator rights
+  are requested only when that folder is not writable, and only on that click. The installer
+  refuses when the app runs translocated or from a mounted disk image, never overwrites
+  anything that is not its own symlink, and offers uninstall. The same place shows the MCP
+  registration entry. A build-from-source user gets the same button; the link does not depend
+  on how the app is signed.
+- **The clients stay clients.** They never open the app, start pymobiledevice3, or use sudo,
+  and they change neither the socket protocol nor `AppState.dispatch`.
+- **The socket path resolves the same way as the app's**, with `--socket` and
+  `TRAILMATE_SOCKET` as overrides so tests never touch the real socket.
+- **`ok` means accepted, not completed.** Help text and MCP tool descriptions say so and point
+  to status.
+
+Decided while building the CLI:
+
+- **The client shares no source with the app.** `TrailMateClient/` renders the protocol itself
+  and compiles into both the tool and the unit tests, where the app's own parser, protocol
+  version, line limit, and socket path check it. Sharing `CommandProtocol.swift` would have
+  let a protocol change reach the client unnoticed.
+- **One connection per request.** Nothing has to be resumed when the app restarts or AI control
+  is toggled, which matters most for a long-lived MCP server.
+- **Negative numbers are protected before argument parsing.** swift-argument-parser reads
+  `-122.4` as an option, and its `--` escape would turn a later `--json` into a coordinate.
+- **`connect` always needs `--device`.** Leaving it out is only unambiguous with exactly one
+  connected device, and there is none yet when connecting.
+- **The app's `timeout` reply counts as "outcome unknown" (exit code 4), not as a refusal**,
+  because the command may still complete.
+- **The installer's checks run inside the script that makes the link**, for the plain and the
+  administrator path alike, because the path can change while the password prompt is open.
+- **The tool has no version of its own.** `--version` reads the enclosing app's, so a release
+  still bumps one place.
+
 ## Bugs / follow-ups found while building
+
+Needs a person, a device, or signing credentials before the epic can close:
+
+- [ ] Install and uninstall from Settings on a Mac where `/usr/local/bin` is protected: approve
+      the administrator prompt once, and cancel it once.
+- [ ] Drive a real iPhone with the installed tool: `connect --wait`, `teleport`, `route`,
+      `play`, `status`.
+- [ ] A Developer ID build of `release.sh`, so its check of the tool's signature runs for real.
 
 ## Acceptance criteria
 
 - [ ] `trailmate <verb>` drives a connected device end-to-end (list / teleport / route /
       play / pause / stop / seek / status) with `--json` output and distinct exit codes;
       `--help` is agent-usable.
-- [ ] CLI errors cleanly when AI control is off or the app isn't running (no hang, no second
+- [x] CLI errors cleanly when AI control is off or the app isn't running (no hang, no second
       pymobiledevice3 stack, no sudo prompt).
 - [ ] The MCP shim registers into Claude Desktop, advertises TrailMate tools via tools-list,
       and a tools-call teleports a connected device through the socket.

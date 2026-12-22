@@ -28,6 +28,8 @@ The interface is available in English and Traditional Chinese (繁體中文); it
 
 See [docs/quick-start.md](docs/quick-start.md) for the install-the-DMG path and the build-from-source path, plus iPhone pairing and common first-run issues.
 
+Scripts and AI agents can control TrailMate too: see [docs/command-line.md](docs/command-line.md) for the `trailmate` command-line tool.
+
 -----
 
 ## Target Users & Use Cases

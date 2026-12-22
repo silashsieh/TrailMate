@@ -8,9 +8,12 @@ nonisolated struct CommandLineToolInstaller: Sendable {
     enum Status: Equatable {
         case notInstalled
         case installed
-        // A TrailMate link, but into another copy of the app (moved, renamed,
-        // or a second build). Safe to replace.
+        // A TrailMate link, but into another copy of the app, such as a second
+        // build. Safe to replace.
         case linkedToOtherCopy(path: String)
+        // A TrailMate link to where no TrailMate is any more: the app was
+        // moved, renamed, or deleted. Safe to replace.
+        case linkedToMissingCopy(path: String)
         // Someone else's file, folder, or link. Never touched.
         case occupied
     }
@@ -78,7 +81,10 @@ nonisolated struct CommandLineToolInstaller: Sendable {
             return exists ? .occupied : .notInstalled
         }
         guard target.hasSuffix(".app/" + Self.toolPathInApp) else { return .occupied }
-        return target == toolURL.path ? .installed : .linkedToOtherCopy(path: target)
+        if target == toolURL.path { return .installed }
+        // This one does follow the link.
+        return FileManager.default.fileExists(atPath: linkURL.path)
+            ? .linkedToOtherCopy(path: target) : .linkedToMissingCopy(path: target)
     }
 
     func install() async throws {

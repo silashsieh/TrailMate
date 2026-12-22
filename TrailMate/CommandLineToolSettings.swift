@@ -62,7 +62,7 @@ struct CommandLineToolSettings: View {
         case .notInstalled, .occupied:
             Button("Install") { perform(installer.install) }
                 .accessibilityIdentifier("settings.commandLineTool.install")
-        case .linkedToOtherCopy:
+        case .linkedToOtherCopy, .linkedToMissingCopy:
             Button("Use This Copy") { perform(installer.install) }
                 .accessibilityIdentifier("settings.commandLineTool.install")
             uninstallButton
@@ -82,6 +82,8 @@ struct CommandLineToolSettings: View {
             Text("Adds the trailmate command to \(installer.linkURL.deletingLastPathComponent().path), so scripts, AI agents, and MCP clients can control TrailMate. macOS may ask for an administrator password.")
         case .linkedToOtherCopy(let path):
             Text("The trailmate command belongs to another copy of TrailMate: \(path)")
+        case .linkedToMissingCopy(let path):
+            Text("The trailmate command does not work, because the copy of TrailMate it points to was moved, renamed, or deleted. Click “Use This Copy” to repair it. Missing file: \(path)")
         case .installed:
             Text("Installed at \(installer.linkURL.path). Run “trailmate --help” in Terminal to get started.")
         }

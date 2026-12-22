@@ -1489,6 +1489,16 @@
         }
       }
     },
+    "The trailmate command does not work, because the copy of TrailMate it points to was moved, renamed, or deleted. Click “Use This Copy” to repair it. Missing file: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原先指向的 TrailMate 已移動、改名或刪除，因此 trailmate 指令無法使用。按一下「改用目前這份 TrailMate」即可修復。找不到的檔案：%@"
+          }
+        }
+      }
+    },
     "This copy of TrailMate does not contain the command-line tool. Download TrailMate again.": {
       "localizations": {
         "zh-Hant": {

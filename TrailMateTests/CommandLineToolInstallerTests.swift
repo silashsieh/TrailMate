@@ -95,12 +95,29 @@ struct CommandLineToolInstallerTests {
         #expect(entitlements?["com.apple.application-identifier"] == nil)
     }
 
-    @Test func linkIntoAnotherCopyIsReplacedEvenWhenThatCopyIsGone() async throws {
+    @Test func linkIntoAnotherCopyIsReplaced() async throws {
         let fixture = try Fixture()
         try fixture.makeLinkFolder()
-        let old = "/Volumes/Gone/TrailMate 2.app/Contents/Helpers/trailmate"
-        try FileManager.default.createSymbolicLink(atPath: fixture.link.path, withDestinationPath: old)
-        #expect(fixture.installer.status == .linkedToOtherCopy(path: old))
+        let other = fixture.root.appendingPathComponent("TrailMate 2.app")
+        try Fixture.makeTool(in: other)
+        let target = other.path + "/Contents/Helpers/trailmate"
+        try FileManager.default.createSymbolicLink(atPath: fixture.link.path, withDestinationPath: target)
+        #expect(fixture.installer.status == .linkedToOtherCopy(path: target))
+
+        try await fixture.installer.install()
+        #expect(fixture.installer.status == .installed)
+        #expect(FileManager.default.isExecutableFile(atPath: target))
+    }
+
+    @Test func movingTheAppBreaksTheLinkUntilItIsInstalledAgain() async throws {
+        let fixture = try Fixture()
+        try await fixture.installer.install()
+        let old = fixture.installer.toolURL.path
+        let moved = fixture.root.appendingPathComponent("Moved.app")
+        try FileManager.default.moveItem(at: fixture.app, to: moved)
+
+        fixture.installer = CommandLineToolInstaller(appURL: moved, linkURL: fixture.link)
+        #expect(fixture.installer.status == .linkedToMissingCopy(path: old))
 
         try await fixture.installer.install()
         #expect(fixture.installer.status == .installed)

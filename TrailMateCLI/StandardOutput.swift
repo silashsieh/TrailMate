@@ -3,10 +3,10 @@ import Foundation
 import Synchronization
 
 // Writes whole lines to stdout, one at a time, whichever thread they come from.
-final class StandardOutput: Sendable {
-    private let turn = Mutex(())
+enum StandardOutput {
+    private static let turn = Mutex(())
 
-    func write(_ line: String) {
+    @Sendable static func write(_ line: String) {
         turn.withLock { _ in
             do {
                 try FileHandle.standardOutput.write(contentsOf: Data((line + "\n").utf8))

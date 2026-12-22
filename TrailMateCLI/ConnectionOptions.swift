@@ -33,7 +33,7 @@ struct ConnectionOptions: ParsableArguments {
     // Reports an ok:false reply and returns the error to throw for it.
     func refusal(_ reply: ClientReply) -> ExitCode {
         if json { print(reply.rawLine) }
-        Self.note("Error: \(ReplyText.refusal(reply))")
+        StandardError.write("Error: \(ReplyText.refusal(reply))")
         return ExitCode(ExitStatus(reply).rawValue)
     }
 
@@ -42,12 +42,8 @@ struct ConnectionOptions: ParsableArguments {
         do {
             return try body()
         } catch let failure as ClientFailure {
-            Self.note("Error: \(failure.localizedDescription)")
+            StandardError.write("Error: \(failure.localizedDescription)")
             throw ExitCode(ExitStatus(failure).rawValue)
         }
-    }
-
-    static func note(_ message: String) {
-        FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 }

@@ -3,20 +3,20 @@ import Foundation
 // `trailmate mcp`, the binary embedded in the test host's app bundle, driven
 // over pipes the way an MCP client drives it.
 final class MCPProcess: @unchecked Sendable {
-    private let process = Process()
+    private let process: Process
     private let input = Pipe(), output = Pipe(), errors = Pipe()
     // Only the one request being made at a time touches it.
     private var buffer = Data()
 
-    static func start(socketPath: String, arguments: [String] = []) async throws -> MCPProcess {
-        try await offMainActor { try MCPProcess(socketPath: socketPath, arguments: arguments) }
+    static func start(socketPath: String, arguments: [String] = [],
+                      redirections: String = "") async throws -> MCPProcess {
+        try await offMainActor {
+            try MCPProcess(EmbeddedTool.process(["mcp"] + arguments, socket: socketPath, redirections: redirections))
+        }
     }
 
-    private init(socketPath: String, arguments: [String]) throws {
-        process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/trailmate")
-        process.arguments = ["mcp"] + arguments
-        // See CommandLineToolTests for the second variable.
-        process.environment = ["TRAILMATE_SOCKET": socketPath, "LLVM_PROFILE_FILE": "/dev/null"]
+    private init(_ process: Process) throws {
+        self.process = process
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors
@@ -57,6 +57,7 @@ final class MCPProcess: @unchecked Sendable {
 
     func closeInput() throws { try input.fileHandleForWriting.close() }
     func stopReading() throws { try output.fileHandleForReading.close() }
+    func stopReadingErrors() throws { try errors.fileHandleForReading.close() }
 
     // Waits for the server to quit on its own.
     func exit() async throws -> (code: Int32, stderr: String) {

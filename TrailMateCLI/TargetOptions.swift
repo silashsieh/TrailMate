@@ -14,7 +14,7 @@ struct TargetOptions: ParsableArguments {
         let status = try connection.client.perform(.status)
         guard status.ok else { throw connection.refusal(status) }
         let chosen = try DeviceChoice.onlyConnected(in: status)
-        ConnectionOptions.note("Using \(chosen.label), the only connected device.")
+        StandardError.write("Using \(chosen.label), the only connected device.")
         return chosen.udid
     }
 }

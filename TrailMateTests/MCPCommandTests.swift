@@ -101,6 +101,58 @@ struct MCPCommandTests {
         #expect(try await server.exit().code == 0)
     }
 
+    // MARK: - Clients that do not care about stderr
+
+    @Test func serverSurvivesItsLogReader() async throws {
+        let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket)
+        _ = try await server.reply(to: MCPExchange.request("initialize", ["protocolVersion": "2025-11-25"]))
+        try server.stopReadingErrors()
+        #expect(try await server.reply(to: MCPExchange.request("resources/list")).errorCode == -32601)
+        #expect(try await server.reply(to: MCPExchange.call("status"))["result"]?["isError"] == true)
+        #expect(try await server.reply(to: MCPExchange.request("ping"))["result"] == [:])
+    }
+
+    // A pipe holds 64 KiB, and each of these messages would log 2 KiB. Both
+    // the thread that reads requests and the queue of tool calls log.
+    @Test func serverNeverWaitsForItsLogToBeRead() async throws {
+        let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket)
+        _ = try await server.reply(to: MCPExchange.request("initialize", ["protocolVersion": "2025-11-25"]))
+        let long = String(repeating: "裝置", count: 350)
+        for id in 0..<200 {
+            let request = id.isMultiple(of: 2) ? MCPExchange.request(long, id: .integer(id))
+                : MCPExchange.call("play", id: .integer(id), ["device": .string(long)])
+            #expect(try await server.reply(to: request)["id"] == .integer(id))
+        }
+        try server.closeInput()
+        let end = try await server.exit()
+        #expect(end.code == 0)
+        // What did fit is made of whole lines, however long the message was.
+        #expect(end.stderr.split(separator: "\n").allSatisfy { $0.hasPrefix("trailmate mcp: ") && $0.utf8.count < 512 })
+    }
+
+    // Without a stderr, the app's socket would get its number, and the log
+    // would reach the app as commands.
+    @Test func logNeverReachesTheAppsSocket() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.dispatcher.holdDispatch = true
+        let server = try await MCPProcess.start(socketPath: app.socketPath, redirections: "2>&-")
+        _ = try await server.reply(to: MCPExchange.request("initialize", ["protocolVersion": "2025-11-25"]))
+        try server.send(MCPExchange.call("play", id: 2, ["device": "D"]))
+        while app.dispatcher.commands.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+
+        let refusal = try await server.reply(to: MCPExchange.request("x\nCLEAR D\n", id: 3))
+        #expect(refusal.errorCode == -32601)
+        app.dispatcher.holdDispatch = false
+        app.dispatcher.releaseHeldDispatches()
+        let line = try #require(try await server.nextLine())
+        #expect(try JSON(parsing: line)["id"] == 2)
+
+        // The app closes its end once it has handled everything it was sent.
+        while app.server.connectionCountForTesting > 0 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(app.dispatcher.commands == [.play(udid: "D")])
+    }
+
     @Test func nothingButMessagesOnStdout() async throws {
         let server = try await MCPProcess.start(socketPath: MCPExchange.absentSocket)
         try server.send("not a message")

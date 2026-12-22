@@ -28,7 +28,8 @@ final class MCPServer: Sendable {
     private let send: @Sendable (String) -> Void
     private let log: @Sendable (String) -> Void
 
-    // `send` gets one line at a time, without its newline, from any thread.
+    // `send` and `log` get one line at a time, without its newline, from any
+    // thread. `log` must not wait: a client need not read what it writes.
     init(client: AppClient, version: String,
          send: @escaping @Sendable (String) -> Void, log: @escaping @Sendable (String) -> Void) {
         self.client = client

@@ -17,18 +17,9 @@ struct CommandLineToolTests {
         var status: ExitStatus? { ExitStatus(rawValue: code) }
     }
 
-    private static let toolURL = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/trailmate")
-
-    private func trailmate(_ arguments: [String], socket: String) async throws -> Outcome {
-        let toolURL = Self.toolURL
-        return try await offMainActor {
-            let process = Process()
-            process.executableURL = toolURL
-            process.arguments = arguments
-            // Nothing inherited: the test host's injected libraries stay out.
-            // A test build is instrumented for coverage, whose runtime would
-            // otherwise report on stderr that it cannot write its profile.
-            process.environment = ["TRAILMATE_SOCKET": socket, "LLVM_PROFILE_FILE": "/dev/null"]
+    private func trailmate(_ arguments: [String], socket: String, redirections: String = "") async throws -> Outcome {
+        try await offMainActor {
+            let process = EmbeddedTool.process(arguments, socket: socket, redirections: redirections)
             process.standardInput = FileHandle.nullDevice
             let stdout = Pipe(), stderr = Pipe()
             process.standardOutput = stdout
@@ -135,6 +126,44 @@ struct CommandLineToolTests {
         #expect(outcome.stdout.isEmpty)
         #expect(outcome.stderr.contains("A  iPhone A\n") && outcome.stderr.contains("B  iPhone B\n"))
         #expect(app.dispatcher.commands == [.status])
+    }
+
+    // MARK: - Missing streams
+
+    // The note about the chosen device is printed before the command is sent,
+    // so failing to print it must not be the end.
+    @Test(arguments: ["2>&-", "<&- 2>&-", "<&- >&- 2>&-", "2</dev/null"])
+    func commandIsSentWithoutAWorkingStderr(redirections: String) async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true)])
+
+        let outcome = try await trailmate(["play", "--json"], socket: app.socketPath, redirections: redirections)
+
+        #expect(outcome == Outcome(
+            stdout: redirections.contains(" >&-") ? "" : #"{"ok":true}"# + "\n", stderr: "", code: 0))
+        #expect(app.dispatcher.commands == [.status, .play(udid: "A")])
+    }
+
+    @Test func commandIsSentWhenNobodyReadsStderr() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.serve(devices: [RunningCommandServer.device("A", connected: true)])
+        let socketPath = app.socketPath
+
+        let code = try await offMainActor {
+            let process = EmbeddedTool.process(["play"], socket: socketPath)
+            process.standardOutput = FileHandle.nullDevice
+            let stderr = Pipe()
+            process.standardError = stderr
+            try stderr.fileHandleForReading.close()
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationReason == .exit ? process.terminationStatus : -1
+        }
+
+        #expect(code == 0)
+        #expect(app.dispatcher.commands == [.status, .play(udid: "A")])
     }
 
     // MARK: - connect --wait

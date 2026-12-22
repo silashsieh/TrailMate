@@ -99,6 +99,31 @@ verify_sparkle_security_configuration() {
         || die "SUVerifyUpdateBeforeExtraction must be enabled with SURequireSignedFeed"
 }
 
+# The trailmate tool is signed on its own as it is copied into the app, so the
+# app's own signature being valid does not prove that the tool's has what
+# notarization and Gatekeeper need.
+verify_command_line_tool() {
+    local tool="$1/Contents/Helpers/trailmate"
+    local signature
+
+    [ -f "$tool" ] && [ ! -L "$tool" ] && [ -x "$tool" ] \
+        || die "The built app does not contain the command-line tool: $tool"
+    # --version reads the enclosing app and never opens the socket.
+    "$tool" --version >/dev/null || die "The command-line tool does not run: $tool"
+
+    if [ "$SIGNING_MODE" = "developer-id" ]; then
+        codesign --verify --strict --verbose=2 "$tool" \
+            || die "The command-line tool's signature is not valid"
+        signature="$(codesign -d --verbose=4 "$tool" 2>&1)"
+        grep -q '^Authority=Developer ID Application:' <<< "$signature" \
+            || die "The command-line tool is not signed with a Developer ID Application certificate"
+        grep -qx "TeamIdentifier=$APPLE_TEAM_ID" <<< "$signature" \
+            || die "The command-line tool is not signed by team $APPLE_TEAM_ID"
+        grep -Eq '^CodeDirectory .*flags=0x[0-9a-f]+\([^)]*runtime' <<< "$signature" \
+            || die "The command-line tool is not signed with the hardened runtime"
+    fi
+}
+
 verify_app_inside_dmg() {
     local packaged_app
 
@@ -113,6 +138,7 @@ verify_app_inside_dmg() {
     packaged_app="$VERIFY_MOUNT_POINT/TrailMate.app"
     [ -d "$packaged_app" ] || die "Finished DMG does not contain TrailMate.app"
     verify_sparkle_security_configuration "$packaged_app"
+    verify_command_line_tool "$packaged_app"
     codesign --verify --deep --strict --verbose=2 "$packaged_app"
 
     hdiutil detach "$VERIFY_MOUNT_POINT" >/dev/null
@@ -358,6 +384,7 @@ xcodebuild -exportArchive \
 APP="$EXPORT_DIR/TrailMate.app"
 [ -d "$APP" ] || die "Export did not produce $APP"
 verify_sparkle_security_configuration "$APP"
+verify_command_line_tool "$APP"
 
 if [ "$SIGNING_MODE" = "developer-id" ]; then
     echo "→ Verifying Developer ID signatures"

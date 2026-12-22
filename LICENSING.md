@@ -8,7 +8,7 @@ why — read it before reusing TrailMate's code or redistributing its binaries.
 
 | Part | License | Where |
 |------|---------|-------|
-| TrailMate macOS app (Swift source) | **MIT** | `TrailMate/`, `TrailMateTests/`, `TrailMateUITests/`, `TrailMate.xcodeproj`, `TrailMate.icon/`, `packaging/` | 
+| TrailMate macOS app (Swift source) | **MIT** | `TrailMate/`, `TrailMateClient/`, `TrailMateCLI/`, `TrailMateTests/`, `TrailMateUITests/`, `TrailMate.xcodeproj`, `TrailMate.icon/`, `packaging/` | 
 | TrailMate Python daemon | **GPL-3.0-or-later** | `PythonDaemon/` |
 | Bundled Python runtime + libraries (release builds only) | their own licenses — **including GPL-3.0** (see below) | `PythonResources/` (gitignored; assembled at build time into the `.dmg`) |
 | **A binary distribution as a whole (the `.dmg`)** | **GPL-3.0-or-later** (it bundles GPL components) | `build/TrailMate-*.dmg` |

@@ -58,6 +58,13 @@ The project is already wired for the bundled runtime:
   the embedded interpreter without Hardened Runtime because library validation
   requires a Team ID to load its extensions. The build checks a tunnel import
   with the signed interpreter.
+- The `trailmate` command-line tool (target `TrailMateCLI`) is copied to
+  `Contents/Helpers/` by the `Embed Command-Line Tool` phase, which signs it with
+  the host app's identity and Hardened Runtime. Its `SKIP_INSTALL` setting must
+  stay on, or the archive gains a second product and cannot be exported as an app.
+  `release.sh` stops if the tool is missing or does not run, and in Developer ID
+  mode if it lacks a valid Developer ID signature from the right team with
+  Hardened Runtime.
 - Xcode's user-script sandbox is disabled for this project because the phase
   must discover and rewrite a dynamic set of copied files under
   `CODESIGNING_FOLDER_PATH`. This affects build-script access only; the shipped

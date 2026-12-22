@@ -16,7 +16,8 @@ rules that scripts depend on, and the [MCP server](#mcp-server).
 
 TrailMate must run from a permanent place such as the Applications folder. It
 does not install the link while it runs from a disk image, and it never replaces
-a file at that path that is not its own link.
+a file at that path that is not its own link. If you move or rename the app, the
+command stops working; **Use This Copy** in the same place repairs it.
 
 The tool also runs without the link, as
 `/Applications/TrailMate.app/Contents/Helpers/trailmate`.
@@ -47,8 +48,9 @@ trailmate status
 
 - **Accepted is not done.** Success means TrailMate accepted the command. Moving,
   loading, and connecting happen afterwards; `status` shows the result.
-- **`--device` may be left out** when exactly one device is connected. The tool
-  names the device it used on stderr. `connect` always needs it.
+- **`--device` may be left out** when exactly one device is connected and no other
+  is connecting or reconnecting. The tool names the device it used on stderr.
+  `connect` always needs it.
 - **The first connection needs a person.** macOS shows an administrator prompt on
   the Mac. The tool cannot answer it, never opens TrailMate, and never uses `sudo`.
 - **Negative coordinates** need no quoting or `--`.
@@ -67,12 +69,14 @@ Its shape is described under
 | 2 | TrailMate is not running, or AI control is off |
 | 3 | The socket belongs to something else, or to an incompatible TrailMate version |
 | 4 | No complete answer in time; the command may still take effect |
-| 5 | `--device` was left out and not exactly one device is connected |
+| 5 | `--device` was left out and no device could be chosen; nothing was sent |
 | 6 | `connect --wait` ended without a connection |
 | 64 | The command line is wrong; nothing was sent |
 
 `--socket <path>`, or the `TRAILMATE_SOCKET` environment variable, points the
-tool at a different socket. It is meant for testing.
+tool at a different socket. It is meant for testing. An empty variable is ignored,
+but an empty `--socket` is an error, so that a script with an unset variable does
+not reach the real TrailMate.
 
 ## MCP server
 
@@ -111,7 +115,7 @@ argument `mcp`.
 
 There is one tool for each command, with the same name and the same rules: success
 means accepted, `status` shows the result, and `device` may be left out only when
-exactly one iPhone is connected.
+exactly one iPhone is connected and no other is connecting or reconnecting.
 
 | Tool | Arguments (optional ones in brackets) | Hint to the client |
 |---|---|---|
@@ -130,11 +134,12 @@ exactly one iPhone is connected.
   take. That includes TrailMate being closed or AI control being off: the server
   still starts and lists its tools, and works once TrailMate is ready.
 - **Calls run one at a time, in order,** so `route` followed by `play` is safe to send
-  together. A call cancelled before its turn never reaches TrailMate.
+  together. A call cancelled before its turn never reaches TrailMate, in a batch too.
 
 ### Protocol
 
 The server supports MCP revision 2026-07-28, which has no handshake, and the
 handshake revisions 2025-11-25, 2025-06-18, 2025-03-26, and 2024-11-05. It offers
-tools only. Stdout carries nothing but protocol messages, and diagnostics go to
-stderr. The server exits when its input closes, after answering what it has received.
+tools only. Stdout carries nothing but protocol messages. Diagnostics go to stderr,
+which a client may ignore: the server drops them when nobody reads them. It exits
+when its input closes, after answering what it has received.

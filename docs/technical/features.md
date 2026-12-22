@@ -161,7 +161,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 ### Command-line tool (epic 023)
 
 - `trailmate`, embedded at `TrailMate.app/Contents/Helpers/trailmate`, is a thin client of the command socket with one command per verb: `devices`, `status`, `connect`, `disconnect`, `teleport`, `route`, `play`, `pause`, `stop`, `seek`, `clear`. It never opens the app, starts a tunnel, or uses `sudo`. User reference: [command-line.md](../command-line.md).
-- Coordinates, progress, UDIDs, and route size are checked before anything is sent. `--device` can be left out only when exactly one device is connected, and the tool then names it on stderr. `connect --wait` polls `STATUS` up to a time limit.
+- Coordinates, progress, UDIDs, and route size are checked before anything is sent. `--device` can be left out only when exactly one device is connected and no other is connecting or reconnecting, and the tool then names it on stderr. `connect --wait` polls `STATUS` up to a time limit.
 - `--json` prints the app's reply unchanged on stdout; errors and notes go to stderr; each kind of failure has its own exit code.
 - **Settings → AI Control** installs `/usr/local/bin/trailmate` as a symlink to the embedded tool and removes it again. It asks for administrator rights only when the folder is protected, refuses while the app runs translocated or from a disk image, and never replaces anything that is not a TrailMate link. Once installed, it shows the registration entry for MCP clients.
 

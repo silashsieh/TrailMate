@@ -63,8 +63,8 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
       The ad-hoc build passes; the Developer ID build has not been run.
 - [x] stdio MCP shim: hand-rolled JSON-RPC 2.0 (initialize / tools-list / tools-call,
       < 500 lines, zero deps), spawned by the AI client, relaying to the same socket;
-      registered via a stable symlink, not a bundle path. 497 lines of code, not counting
-      comments and blank lines.
+      registered via a stable symlink, not a bundle path. 499 lines of code, not counting
+      comments, blank lines, and the stderr helper that every command uses.
 - [x] Docs: CLI command reference + MCP registration steps in README/docs; drop the
       "not yet built" caveats from [[features]] (Deferred / dropped), the [[architecture]]
       Command Protocol section, and CLAUDE.md's "Adding a verb" rule once they ship.
@@ -158,6 +158,21 @@ Decided while building the MCP server (specification checked 2026-12-22):
   output schema would promise a shape that belongs to the app's protocol.
 - **Problems the model can act on are tool results, in words that fit a model.** The client's own
   messages point to commands and `--device`, which an MCP client may not have.
+- **An iPhone that is connecting or reconnecting counts when no device is named.** Otherwise a
+  connection lost for a few seconds would send its commands to the other iPhone instead of
+  asking which one was meant.
+- **A failed `STATUS` before the command has exit code 5, not 4,** because the command itself was
+  never sent and can simply be repeated.
+- **Tools that end something never advise connecting.** For `disconnect`, `pause`, `stop`, and
+  `clear`, a model that followed that advice would start a connection nobody asked for. While
+  TrailMate is reconnecting, its route still runs, so the advice is to repeat the call afterwards.
+- **An empty `--socket` is an error, an empty `TRAILMATE_SOCKET` is not.** Someone who names a
+  socket must not end up at the real one because a variable was unset.
+- **Stderr is allowed to fail.** MCP lets a client ignore it, so the server drops messages rather
+  than wait. It does not use `O_NONBLOCK`, which would also change stdout or the terminal when
+  they share a file description with stderr.
+- **The tool is signed with the app's empty entitlements file.** Xcode otherwise adds an app
+  identity (`com.apple.application-identifier`) that a bare executable has no profile for.
 - **The help for `route` and `stop` was corrected on the way:** loading a route moves the iPhone
   to its first point, and `status` has no coordinate after `stop`.
 
@@ -169,7 +184,8 @@ Needs a person, a device, or signing credentials before the epic can close:
       the administrator prompt once, and cancel it once.
 - [ ] Drive a real iPhone with the installed tool: `connect --wait`, `teleport`, `route`,
       `play`, `status`.
-- [ ] A Developer ID build of `release.sh`, so its check of the tool's signature runs for real.
+- [ ] A Developer ID build of `release.sh`, so its check of the tool's signature, timestamp, and
+      entitlements runs for real.
 - [ ] Register `trailmate mcp` in Claude Desktop and in Claude Code through the installed link,
       and teleport a real iPhone from each. So far its replies were checked against the official
       JSON Schemas of 2025-11-25 and 2026-07-28, and the official Python SDK (2.4.0) completed a

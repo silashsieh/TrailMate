@@ -268,11 +268,15 @@ PLAY <udid> | PAUSE <udid> | STOP <udid> | SEEK <udid> <0…1> | CLEAR <udid>
 
 - `MCPServer` (in `TrailMateClient/`) handles one line at a time and has no I/O of its own; `MCPCommand` (in `TrailMateCLI/`) connects it to stdin and stdout. Only tool calls open the command socket.
 - It serves both eras of MCP. A request whose `_meta` names a protocol version follows revision 2026-07-28: no handshake, `server/discover`, and result fields such as `resultType`. Any other request follows the `initialize` handshake revisions, 2024-11-05 to 2025-11-25. The choice is made per request.
-- Tool calls run on one serial queue, so commands sent together reach the app in order. Everything else, such as `ping` or a cancellation, is handled at once. A call cancelled while queued is never sent.
+- Tool calls run on one serial queue, so commands sent together reach the app in order. Everything else, such as `ping` or a cancellation, is handled at once. A call cancelled while queued is never sent. The calls of a 2025-03-26 batch follow the same rules; only their replies wait for each other.
 - `MCPTool+Catalog.swift` lists the tools: description, argument schema, annotations, and the `ClientRequest` each one sends. `MCPArguments` refuses unknown argument names, because ignoring a misspelt `device` could move the wrong iPhone.
-- A malformed message or unknown tool is a JSON-RPC error. Anything the model can act on, including TrailMate being closed, is a tool result with `isError`, worded by `MCPToolError`.
+- A malformed message or unknown tool is a JSON-RPC error. Anything the model can act on, including TrailMate being closed, is a tool result with `isError`, worded by `MCPToolError` for the tool that was called. Only a tool that needs a connection advises the model to connect; `disconnect`, `pause`, `stop`, and `clear` do not.
 
-The client finds the socket at the same Application Support path as `AppRuntimePaths.live`. `--socket` or `TRAILMATE_SOCKET` overrides it, which is how tests stay away from the live socket.
+**Choosing the device.** When no device is named, `DeviceChoice` sends `STATUS` first and accepts only a single device in use. One that is `connecting` or `reconnecting` counts as in use, so a moment's lost connection cannot redirect a command to the other iPhone. If `STATUS` fails, the client reports that the command was not sent.
+
+**Standard streams.** `StandardStreams.prepare()` runs before anything else. It opens `/dev/null` on any of descriptors 0 to 2 that was closed at launch, because the socket would otherwise get that number and printed text would reach the app as commands. It also ignores `SIGPIPE`. Writing to stderr can fail but never ends the tool, and in the MCP server it never waits either: a message for which there is no room is dropped.
+
+The client finds the socket at the same Application Support path as `AppRuntimePaths.live`. `--socket` or `TRAILMATE_SOCKET` overrides it, which is how tests stay away from the live socket. An empty `--socket` is a usage error rather than a fallback to that path.
 
 ## Coordinate Math
 

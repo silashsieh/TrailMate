@@ -120,10 +120,11 @@ final class SocketConnection {
             switch code {
             case EINTR:
                 continue
-            case ECONNREFUSED where attempts < 4:
+            case ECONNREFUSED where attempts < 20:
                 // macOS refuses both when nobody listens and when the app's
                 // short accept queue is full, as it can be when an agent runs
-                // several commands at once. Only the second one clears up.
+                // many commands at once. Only the second one clears up, so
+                // allow it a second before calling the socket stale.
                 usleep(50_000)
             case ECONNREFUSED: throw ClientFailure.staleSocket(path: path)
             case ENOENT, ENOTDIR: throw ClientFailure.notRunning(path: path)

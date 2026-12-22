@@ -6,7 +6,7 @@ struct DevicesCommand: ParsableCommand {
         abstract: "List the iPhones TrailMate can see, with their UDIDs.",
         discussion: """
         TrailMate scans again on every call, which can take a few seconds.
-        Each line is: UDID, name, usb or wifi, and whether it is connected.
+        Each line is: UDID, name, USB or WiFi, and whether it is connected.
         """
     )
 

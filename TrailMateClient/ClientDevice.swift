@@ -1,7 +1,7 @@
 import Foundation
 
 // A device as DEVICES or STATUS describes it. Fields a reply leaves out stay
-// nil: DEVICES has `connection` (usb/wifi), STATUS has the live state.
+// nil: DEVICES has `connection` (USB or WiFi), STATUS has the live state.
 struct ClientDevice: Decodable, Equatable, Sendable {
     var udid: String
     var name: String?

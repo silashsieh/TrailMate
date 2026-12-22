@@ -46,9 +46,11 @@ final class RunningCommandServer {
 }
 
 // The client blocks its thread, and the server needs the main actor to answer,
-// so client calls in tests have to run somewhere else.
+// so client calls in tests have to run somewhere else. They get a thread of
+// their own: blocked work on the shared queues would hold up the server, which
+// runs its connections there, and every other suite.
 func offMainActor<Value: Sendable>(_ body: @escaping @Sendable () throws -> Value) async throws -> Value {
     try await withCheckedThrowingContinuation { continuation in
-        DispatchQueue.global().async { continuation.resume(with: Result(catching: body)) }
+        Thread { continuation.resume(with: Result(catching: body)) }.start()
     }
 }

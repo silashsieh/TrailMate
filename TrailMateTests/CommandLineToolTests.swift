@@ -5,7 +5,9 @@ import Testing
 // End to end: the trailmate binary embedded in the test host's app bundle, run
 // as a subprocess the way an agent runs it, against the app's real socket
 // server. Every run names its socket, so none can reach a live TrailMate.
-@MainActor
+// Serialized: dozens of processes starting at once would slow down the suites
+// running alongside, some of which measure real time.
+@Suite(.serialized) @MainActor
 struct CommandLineToolTests {
     private struct Outcome: Equatable, Sendable {
         var stdout: String

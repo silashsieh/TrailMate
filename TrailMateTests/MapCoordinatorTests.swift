@@ -1,0 +1,267 @@
+import AppKit
+import CoreLocation
+import MapKit
+import Observation
+import SwiftUI
+import Testing
+@testable import TrailMate
+
+// How SwiftUI state, live positions and MapKit's reports meet in the coordinator.
+@MainActor
+struct MapCoordinatorTests {
+    private static let taipei = CLLocationCoordinate2D(latitude: 25.033, longitude: 121.565)
+    private static let taichung = CLLocationCoordinate2D(latitude: 24.148, longitude: 120.674)
+
+    // MARK: - Follow and the binding
+
+    // Every test starts a little away from both sessions.
+    init() {
+        MapCameraPersistence.save(region: MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 25.02, longitude: 121.55),
+            span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05)
+        ))
+    }
+
+    @Test func followCentresOnTheSelectedSession() async {
+        let h = await Harness(a: Self.taipei, b: Self.taichung)
+        h.follow()
+        await h.settle()
+        #expect(h.isFollowing)
+        #expect(h.offset(of: Self.taipei) < 1)
+    }
+
+    @Test func followWithNoPositionTurnsItselfOffAgain() async {
+        let h = await Harness(a: nil, b: Self.taichung)
+        h.follow()
+        await h.settle()
+        #expect(!h.isFollowing)
+        #expect(!h.coordinator.camera.isFollowing)
+    }
+
+    @Test func followMovesToANewlySelectedSessionOrEndsWithoutAPosition() async {
+        let h = await Harness(a: Self.taipei, b: Self.taichung)
+        h.follow()
+        await h.settle()
+
+        h.select(.b)
+        await h.settle()
+        #expect(h.isFollowing)
+        #expect(h.offset(of: Self.taichung) < 1)
+
+        h.positions.a = nil
+        await h.settle()
+        #expect(h.isFollowing)
+        h.select(.a)
+        await h.settle()
+        #expect(!h.isFollowing)
+    }
+
+    @Test func clearingThePositionEndsFollowAndRemovesTheDot() async {
+        let h = await Harness(a: Self.taipei, b: nil)
+        h.follow()
+        await h.settle()
+        #expect(h.dotCount == 1)
+        h.positions.a = nil
+        await h.settle()
+        #expect(!h.isFollowing)
+        #expect(h.dotCount == 0)
+    }
+
+    @Test func movingTheMapEndsFollowInTheBinding() async {
+        let h = await Harness(a: Self.taipei, b: nil)
+        h.follow()
+        await h.settle()
+        h.map.setCenter(Self.taichung, animated: false)
+        await h.settle()
+        #expect(!h.isFollowing)
+    }
+
+    // MARK: - Overlapping glides
+
+    // MapKit reports the end of an interrupted glide while the next one starts.
+    // Read a turn later, that old report says "settled, and not at the target",
+    // which is exactly what a glide the user stopped looks like.
+    @Test func aReportFromBeforeOurOwnMoveIsIgnored() async {
+        let h = await Harness(a: Self.taipei, b: Self.taichung)
+        h.coordinator.camera.animates = { _ in true }
+        h.follow()
+        h.coordinator.mapView(h.map, regionDidChangeAnimated: true)
+        h.isFollowing = false
+        h.update()
+        h.follow()
+        h.map.park(at: Self.taichung)
+        await h.settle()
+        #expect(h.isFollowing)
+        #expect(h.coordinator.camera.isFollowing)
+    }
+
+    // Ticks are ignored during a glide, and an idle session sends none, so the
+    // landing is the only chance to notice that the dot to follow has changed.
+    @Test func aSelectionChangedMidGlideIsFollowedOnLanding() async {
+        let h = await Harness(a: Self.taipei, b: Self.taichung)
+        h.coordinator.camera.animates = { _ in true }
+        h.follow()
+        h.select(.b)
+        let stamp = h.coordinator.camera.stamp
+
+        h.coordinator.camera.animates = { _ in false }
+        h.map.park(at: Self.taipei)
+        h.coordinator.mapView(h.map, regionDidChangeAnimated: true)
+        await h.settle()
+        #expect(h.coordinator.camera.stamp > stamp)
+        #expect(h.isFollowing)
+        #expect(h.offset(of: Self.taichung) < 1)
+    }
+
+    // MARK: - Focus
+
+    @Test func focusTakesTheCameraFromFollow() async {
+        let h = await Harness(a: Self.taipei, b: nil)
+        h.follow()
+        await h.settle()
+        h.focus = MapFocusRequest(region: MapRegionMath.region(around: Self.taichung))
+        h.update()
+        await h.settle()
+        #expect(!h.isFollowing)
+        #expect(h.offset(of: Self.taichung) < 1)
+
+        // Applying the same request again must not pull the map back.
+        h.map.setCenter(Self.taipei, animated: false)
+        h.update()
+        await h.settle()
+        #expect(h.offset(of: Self.taipei) < 1)
+    }
+
+    // The window can be closed and reopened long after a saved place was chosen.
+    @Test func aFocusFromBeforeTheMapExistedIsNotReplayed() async {
+        let h = await Harness(a: nil, b: nil, focus: MapFocusRequest(region: MapRegionMath.region(around: Self.taichung)))
+        #expect(h.offset(of: Self.taichung) > 100)
+    }
+
+    // MARK: - The saved region
+
+    // SwiftUI may create the view several turns before it gives it a size, and
+    // then tries a few sizes on the way to the final one.
+    @Test func theSavedRegionSurvivesTheWaitForAFirstLayout() async {
+        MapCameraPersistence.save(region: MKCoordinateRegion(
+            center: Self.taichung, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)
+        ))
+        let h = await Harness(a: nil, b: nil, size: .zero)
+        h.coordinator.mapView(h.map, regionDidChangeAnimated: false)
+        await h.settle()
+        for size in [CGSize(width: 488, height: 194), CGSize(width: 780, height: 60), CGSize(width: 780, height: 700)] {
+            h.map.frame.size = size
+            h.coordinator.geometryChanged()
+            await h.settle()
+        }
+        #expect(h.offset(of: Self.taichung) < 1)
+        let span = h.map.region.span
+        #expect(abs(min(span.latitudeDelta, span.longitudeDelta) / 0.02 - 1) < 0.02, "\(span)")
+    }
+
+    // MARK: - Drawing
+
+    @Test func drawingHoldsTheCameraAndHidesTheMenu() async {
+        let h = await Harness(a: Self.taipei, b: nil)
+        #expect(h.map.isScrollEnabled && h.map.isRotateEnabled && h.map.isPitchEnabled)
+        #expect(h.map.menuProvider?(Self.taipei) != nil)
+
+        h.isDrawing = true
+        h.update()
+        #expect(!h.map.isScrollEnabled && !h.map.isRotateEnabled && !h.map.isPitchEnabled)
+        #expect(h.map.isZoomEnabled)
+        #expect(h.map.menuProvider?(Self.taipei) == nil)
+
+        h.isDrawing = false
+        h.update()
+        #expect(h.map.isScrollEnabled && h.map.isRotateEnabled && h.map.isPitchEnabled)
+        #expect(h.map.menuProvider?(Self.taipei) != nil)
+    }
+
+    // MARK: - Harness
+
+    @Observable final class Positions {
+        var a: CLLocationCoordinate2D?
+        var b: CLLocationCoordinate2D?
+    }
+
+    enum Selection { case a, b }
+
+    // Plays SwiftUI's part: holds the state MapArea holds and calls update.
+    @MainActor
+    final class Harness {
+        let map: ContextMenuMapView
+        let positions = Positions()
+        private(set) var coordinator: MapCoordinator!
+        var isFollowing = false
+        var isDrawing = false
+        var focus: MapFocusRequest?
+        private var selection = Selection.a
+        private let a = UUID()
+        private let b = UUID()
+
+        init(
+            a: CLLocationCoordinate2D?, b: CLLocationCoordinate2D?, focus: MapFocusRequest? = nil,
+            size: CGSize = CGSize(width: 800, height: 600)
+        ) async {
+            map = ContextMenuMapView(frame: NSRect(origin: .zero, size: size))
+            positions.a = a
+            positions.b = b
+            self.focus = focus
+            coordinator = MapCoordinator(surface)
+            coordinator.attach(map)
+            update()
+            await settle()
+        }
+
+        isolated deinit { coordinator.stop() }
+
+        var dotCount: Int { map.annotations.count { $0 is DotPin } }
+
+        func offset(of coordinate: CLLocationCoordinate2D) -> CGFloat { map.pointsFromCenter(to: coordinate) }
+
+        func update() { coordinator.update(surface) }
+
+        func follow() {
+            isFollowing = true
+            update()
+        }
+
+        func select(_ selection: Selection) {
+            self.selection = selection
+            update()
+        }
+
+        // Positions arrive through an async sequence and reports a turn late.
+        func settle() async { try? await Task.sleep(for: .milliseconds(150)) }
+
+        private var surface: MapSurface {
+            let positions = positions, a = a, b = b
+            return MapSurface(
+                scene: MapScene(sessions: [
+                    .init(id: a, color: .red, isSelected: selection == .a, routeVersion: 0, route: []),
+                    .init(id: b, color: .blue, isSelected: selection == .b, routeVersion: 0, route: []),
+                ]),
+                focus: focus,
+                isDrawing: isDrawing,
+                insets: EdgeInsets(),
+                isFollowing: Binding { [unowned self] in isFollowing } set: { [unowned self] in isFollowing = $0 },
+                positions: { [.init(id: a, coordinate: positions.a), .init(id: b, coordinate: positions.b)] },
+                onLongPress: { _ in },
+                onStroke: { _ in },
+                menu: { _ in NSMenu() }
+            )
+        }
+    }
+}
+
+private extension MKMapView {
+    // Put the camera somewhere without the coordinator hearing about it, as an
+    // animation under way would.
+    func park(at coordinate: CLLocationCoordinate2D) {
+        let delegate = delegate
+        self.delegate = nil
+        setCenter(coordinate, animated: false)
+        self.delegate = delegate
+    }
+}

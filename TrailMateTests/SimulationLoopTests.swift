@@ -132,8 +132,8 @@ struct SimulationLoopTests {
         }
     }
 
-    // Route playback keeps MapArea from rebuilding the polyline faster than
-    // 2 Hz: consecutive display pushes are at least 500 ms apart while every
+    // Route playback keeps the position and progress readouts to 2 Hz:
+    // consecutive display pushes are at least 500 ms apart while every
     // tick still streams to the device.
     @Test func playbackDisplayPushesCapAtTwoHertzWhileEveryTickReachesTheDevice() async throws {
         try await withHarness { h in

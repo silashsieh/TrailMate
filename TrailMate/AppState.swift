@@ -76,7 +76,7 @@ enum TransportMode: String, CaseIterable {
 }
 
 // A one-shot request for the map to pan/zoom so a selected library item is
-// framed (#53). MapArea observes `AppState.mapFocus` and applies `region`; a
+// framed (#53). MapArea hands `AppState.mapFocus` to the map, which shows `region`; a
 // fresh `id` per request means re-selecting the same item pans again. The
 // region is computed in AppState (it owns the coordinates) so MapArea just
 // applies it — keeping camera-math in one place.

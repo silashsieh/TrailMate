@@ -570,9 +570,10 @@ actor SimulationActor {
         Task { @MainActor in bridge.moveMapDot(to: coordinate) }
     }
 
-    // Throttled push for the hot path. Playback remains at 2 Hz to keep
-    // MapArea from rebuilding the route MapPolyline on every tick; active
-    // non-playing motion is capped at 10 Hz. The backend still gets every SETQ
+    // Throttled push for the hot path. Every push re-evaluates the views that
+    // show the position or the progress, so playback stays at 2 Hz and active
+    // non-playing motion is capped at 10 Hz; the map dot has its own feed
+    // (pushMapCoordinate). The backend still gets every SETQ
     // tick because backend.setLocationQuiet is called from `emit`, not here.
     private func pushSnapshotThrottled(routeDeviationMeters: Double) async {
         let now = monotonicTime.now

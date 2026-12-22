@@ -222,6 +222,16 @@ struct MCPServerTests {
         #expect(replies.last?.errorCode == -32600)
     }
 
+    @Test func anIDCannotBeUsedTwiceInABatch() async throws {
+        exchange.shakeHands(version: "2025-03-26")
+        exchange.receive([MCPExchange.call("status", id: 1), MCPExchange.call("clear", id: 1)])
+        guard case .array(let replies)? = try await exchange.replies().first else {
+            Issue.record("expected an array"); return
+        }
+        #expect(replies.map { $0["result"]?["isError"] } == [true, nil])
+        #expect(replies.map(\.errorCode) == [nil, -32600])
+    }
+
     @Test func batchOfNotificationsGetsNoReply() async throws {
         exchange.shakeHands(version: "2025-03-26")
         exchange.receive([["jsonrpc": "2.0", "method": "notifications/initialized"]])

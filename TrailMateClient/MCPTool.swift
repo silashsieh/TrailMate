@@ -21,10 +21,6 @@ struct MCPTool: Sendable {
     // Returns the text for the model; throws whatever MCPToolError explains.
     let action: @Sendable (MCPArguments, AppClient) throws -> String
 
-    func run(_ arguments: [String: JSON], using client: AppClient) throws -> String {
-        try action(MCPArguments(arguments, allowed: parameters.keys), client)
-    }
-
     var definition: JSON {
         // Every hint is stated, because the defaults assume the worst. None of
         // the tools reaches past this Mac and its iPhones (openWorldHint).

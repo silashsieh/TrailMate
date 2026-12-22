@@ -301,10 +301,31 @@ struct MCPToolTests {
 
         // Call 0 had reached the app before it was cancelled; call 2 had not.
         let replies = try await exchange.replies()
-        #expect(replies.map { $0["id"] } == ["ping", 1, 1, 3])
-        #expect(replies[1].errorCode == -32600)
+        // The second use of id 1 is refused after the genuine reply to it.
+        #expect(replies.map { $0["id"] } == ["ping", 1, 3, 1])
+        #expect(replies.map(\.errorCode) == [nil, nil, nil, -32600])
         #expect(app.dispatcher.commands.count == 3)
         #expect(app.dispatcher.commands.dropFirst() == [.play(udid: "D"), .stop(udid: "D")])
+    }
+
+    @MainActor @Test func aCallInABatchCanBeCancelledBeforeItsTurn() async throws {
+        let app = try RunningCommandServer()
+        defer { app.shutDown() }
+        app.dispatcher.holdDispatch = true
+        let exchange = MCPExchange(socketPath: app.socketPath)
+        exchange.shakeHands(version: "2025-03-26")
+        exchange.receive([MCPExchange.call("play", id: 1, ["device": "D"]), MCPExchange.call("clear", id: 2, ["device": "D"]),
+                          MCPExchange.request("ping", id: 3)])
+        try await waitUntil { app.dispatcher.commands.count == 1 }
+        exchange.receive(["jsonrpc": "2.0", "method": "notifications/cancelled", "params": ["requestId": 2]])
+        app.dispatcher.holdDispatch = false
+        app.dispatcher.releaseHeldDispatches()
+
+        guard case .array(let replies)? = try await exchange.replies().first else {
+            Issue.record("expected an array"); return
+        }
+        #expect(replies.map { $0["id"] } == [1, 3])
+        #expect(app.dispatcher.commands == [.play(udid: "D")])
     }
 
     @MainActor private func waitUntil(_ condition: () -> Bool) async throws {

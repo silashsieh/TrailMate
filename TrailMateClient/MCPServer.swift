@@ -13,12 +13,9 @@ final class MCPServer: Sendable {
     static let statelessVersion = "2026-07-28"
     static let handshakeVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
-    private struct State {
-        var handshakeVersion: String?
-        var pendingCalls: Set<JSON> = []
-    }
-
-    private let state = Mutex(State())
+    private let handshake = Mutex<String?>(nil)
+    // The ids of tool calls that are neither answered nor cancelled.
+    private let pendingCalls = Mutex<Set<JSON>>([])
     // Tool calls run one at a time and in order, because clients send several
     // at once and "route" has to reach the app before "play". They run apart
     // from receive(_:) so that a slow one does not hold up a ping.
@@ -44,23 +41,34 @@ final class MCPServer: Sendable {
         guard let message = try? JSON(parsing: line) else { return answer(JSONRPCError.parse.response(to: nil)) }
         if case .array(let batch) = message, !batch.isEmpty, handshakeVersion == "2025-03-26" {
             // The only version with batches, which it requires servers to accept.
-            calls.async { [self] in
-                let replies = batch.compactMap(reply)
+            calls.async { [self, entries = batch.map(begin)] in
+                let replies = entries.compactMap { $0() }
                 if !replies.isEmpty { answer(.array(replies)) }
             }
-        } else if message["method"] == "tools/call", let id = message["id"] {
-            guard state.withLock({ $0.pendingCalls.insert(id).inserted }) else {
-                return answer(JSONRPCError.invalidRequest("This id is already in use.").response(to: id))
-            }
-            calls.async { [self] in
-                // A call cancelled while it waited never reaches the app. One
-                // cancelled later cannot be undone, but is not answered.
-                guard state.withLock({ $0.pendingCalls.contains(id) }) else { return }
-                let reply = reply(to: message)
-                if state.withLock({ $0.pendingCalls.remove(id) }) != nil, let reply { answer(reply) }
-            }
+        } else if message["method"] == "tools/call" {
+            calls.async { [self, call = begin(message)] in call().map(answer) }
         } else if let reply = reply(to: message) {
             answer(reply)
+        }
+    }
+
+    // Handles a message as far as possible right away. What is returned gives
+    // its reply, and has to run on the queue, since for a tool call it is the
+    // call itself.
+    private func begin(_ message: JSON) -> @Sendable () -> JSON? {
+        guard message["method"] == "tools/call", let id = message["id"] else {
+            let reply = reply(to: message)
+            return { reply }
+        }
+        guard pendingCalls.withLock({ $0.insert(id).inserted }) else {
+            return { JSONRPCError.invalidRequest("This id is already in use.").response(to: id) }
+        }
+        return { [self] in
+            // A call cancelled while it waited never reaches the app. One
+            // cancelled later cannot be undone, but is not answered.
+            guard pendingCalls.withLock({ $0.contains(id) }) else { return nil }
+            let reply = reply(to: message)
+            return pendingCalls.withLock({ $0.remove(id) }) == nil ? nil : reply
         }
     }
 
@@ -70,7 +78,7 @@ final class MCPServer: Sendable {
         calls.sync {}
     }
 
-    private var handshakeVersion: String? { state.withLock { $0.handshakeVersion } }
+    private var handshakeVersion: String? { handshake.withLock { $0 } }
 
     private func answer(_ message: JSON) {
         if case .string(let problem)? = message["error"]?["message"] { log(problem) }
@@ -90,7 +98,7 @@ final class MCPServer: Sendable {
         }
         guard message["id"] != nil else {
             if method == "notifications/cancelled", let cancelled = message["params"]?["requestId"] {
-                state.withLock { _ = $0.pendingCalls.remove(cancelled) }
+                pendingCalls.withLock { _ = $0.remove(cancelled) }
             }
             return nil
         }
@@ -153,7 +161,7 @@ final class MCPServer: Sendable {
             }
             // A client that cannot use the version offered instead disconnects.
             let version = Self.handshakeVersions.contains(requested) ? requested : Self.handshakeVersions[0]
-            state.withLock { $0.handshakeVersion = version }
+            handshake.withLock { $0 = version }
             return ["protocolVersion": .string(version), "capabilities": ["tools": [:]],
                     "serverInfo": identity, "instructions": .string(MCPTool.instructions)]
         case "ping":
@@ -186,7 +194,7 @@ final class MCPServer: Sendable {
             throw .invalidParams("arguments must be an object.")
         }
         do {
-            let text = try tool.run(arguments, using: client)
+            let text = try tool.action(MCPArguments(arguments, allowed: tool.parameters.keys), client)
             return ["content": [["type": "text", "text": .string(text)]], "isError": false]
         } catch {
             let problem = MCPToolError.explain(error, from: name)

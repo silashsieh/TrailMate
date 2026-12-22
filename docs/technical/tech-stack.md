@@ -45,3 +45,4 @@ Underlying libraries, frameworks, and platform documentation TrailMate builds on
 - [python-build-standalone](https://github.com/indygreg/python-build-standalone) — self-contained Python distribution we bundle into the app
 - [Sparkle](https://github.com/sparkle-project/Sparkle) — update checks, EdDSA verification, installation, relaunch, and appcast tooling
 - [swift-argument-parser](https://github.com/apple/swift-argument-parser) — command-line parsing and help for the `trailmate` tool
+- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/latest) — the protocol `trailmate mcp` implements, without an SDK

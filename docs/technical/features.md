@@ -165,6 +165,13 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - `--json` prints the app's reply unchanged on stdout; errors and notes go to stderr; each kind of failure has its own exit code.
 - **Settings → AI Control** installs `/usr/local/bin/trailmate` as a symlink to the embedded tool and removes it again. It asks for administrator rights only when the folder is protected, refuses while the app runs translocated or from a disk image, and never replaces anything that is not a TrailMate link. Once installed, it shows the registration entry for MCP clients.
 
+### MCP server (epic 023)
+
+- `trailmate mcp` is a stdio MCP server for Claude Desktop, Claude Code, and other MCP clients. It is part of the command-line tool, with one tool per command, and uses the same socket client and input checks.
+- It supports MCP revision 2026-07-28 and the handshake revisions from 2024-11-05 to 2025-11-25.
+- It starts and lists its tools while TrailMate is closed. A closed app, disabled AI control, a device that is not connected, or a wrong argument is a tool result marked as an error, with the next step to take.
+- Tool calls run in order, and one that is cancelled before its turn is never sent. Read-only and destructive tools are marked as such, so a client can ask before `disconnect`, `route`, and `clear`.
+
 ### Menu bar & background mode (epic 021)
 
 - A `MenuBarExtra` shows a live status summary (connected device name + connection + playback/recording) and quick actions (Pause/Resume/Stop, Disconnect, Open TrailMate, Quit), so the app stays controllable with the main window closed. The name is truncated to keep the summary compact and tracks the active session under multi-device.
@@ -198,7 +205,6 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 Items considered during planning that were dropped, deferred, or superseded.
 
-- **stdio MCP server (epic 019).** The `trailmate mcp` subcommand that Claude Desktop and other MCP clients would start is not yet built. Tracked as epic 023 (GitHub issue #54).
 - **SMAppService privileged helper.** Still using `osascript … with administrator privileges`. One auth dialog per session is acceptable for personal use; Developer ID signing is now available, but designing and installing a privileged helper remains separate work.
 - **DDI auto-mounting.** User mounts via Xcode or `pymobiledevice3 mounter auto-mount` once per OS update.
 - **Reconnect button.** Replaced by automatic teardown on tunnel/daemon exit; user re-runs Connect manually.

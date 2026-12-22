@@ -61,10 +61,11 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
 - [ ] CLI packaging, signed under the host identity (ad-hoc when no Developer ID). Done by the
       app target's embed phase rather than `packaging/build.sh`, and checked by `release.sh`.
       The ad-hoc build passes; the Developer ID build has not been run.
-- [ ] stdio MCP shim: hand-rolled JSON-RPC 2.0 (initialize / tools-list / tools-call,
+- [x] stdio MCP shim: hand-rolled JSON-RPC 2.0 (initialize / tools-list / tools-call,
       < 500 lines, zero deps), spawned by the AI client, relaying to the same socket;
-      registered via a stable symlink, not a bundle path.
-- [ ] Docs: CLI command reference + MCP registration steps in README/docs; drop the
+      registered via a stable symlink, not a bundle path. 497 lines of code, not counting
+      comments and blank lines.
+- [x] Docs: CLI command reference + MCP registration steps in README/docs; drop the
       "not yet built" caveats from [[features]] (Deferred / dropped), the [[architecture]]
       Command Protocol section, and CLAUDE.md's "Adding a verb" rule once they ship.
 
@@ -132,6 +133,34 @@ Decided while building the CLI:
 - **The tool has no version of its own.** `--version` reads the enclosing app's, so a release
   still bumps one place.
 
+Decided while building the MCP server (specification checked 2026-12-22):
+
+- **The server supports both eras of MCP.** Revision 2026-07-28, the current one, removed the
+  `initialize` handshake and `ping`: each request carries its version in `_meta`, and servers
+  must offer `server/discover`. Many clients still open with the handshake, so the server
+  also supports 2025-11-25, 2025-06-18, 2025-03-26, and 2024-11-05. The presence of a version
+  in `_meta` decides, per request. The earlier decision above called the stdio core stable
+  since 2024-11; that is no longer so.
+- **`server/discover` lists only 2026-07-28**, as the official TypeScript SDK does, because the
+  older revisions cannot be used without the handshake.
+- **2025-03-26 clients may send batches.** That revision requires servers to accept them, and no
+  other revision allows them.
+- **Tool calls run one at a time, in order.** Clients send several at once, and `route` has to
+  reach the app before `play`. `ping`, listing, and cancellation do not wait for them.
+- **`connect` returns at once instead of offering `--wait`.** The first connection needs a person
+  at the Mac, and an assistant that is still waiting for its tool cannot tell them so.
+- **Unknown arguments are refused, not ignored.** A misspelt `device` would otherwise let the
+  command go to whichever iPhone is connected.
+- **"Destructive" marks what no other tool can restore:** `disconnect` (may need a person),
+  `route` (replaces a loaded route that cannot be read back), and `clear`. `play` is the only
+  action not marked idempotent, because it starts over once a route has ended.
+- **Results are text only.** `devices` and `status` return the app's JSON reply unchanged. An
+  output schema would promise a shape that belongs to the app's protocol.
+- **Problems the model can act on are tool results, in words that fit a model.** The client's own
+  messages point to commands and `--device`, which an MCP client may not have.
+- **The help for `route` and `stop` was corrected on the way:** loading a route moves the iPhone
+  to its first point, and `status` has no coordinate after `stop`.
+
 ## Bugs / follow-ups found while building
 
 Needs a person, a device, or signing credentials before the epic can close:
@@ -141,6 +170,11 @@ Needs a person, a device, or signing credentials before the epic can close:
 - [ ] Drive a real iPhone with the installed tool: `connect --wait`, `teleport`, `route`,
       `play`, `status`.
 - [ ] A Developer ID build of `release.sh`, so its check of the tool's signature runs for real.
+- [ ] Register `trailmate mcp` in Claude Desktop and in Claude Code through the installed link,
+      and teleport a real iPhone from each. So far its replies were checked against the official
+      JSON Schemas of 2025-11-25 and 2026-07-28, and the official Python SDK (2.4.0) completed a
+      handshake session with a stand-in for the app. No client that uses 2026-07-28 has been
+      tried yet.
 
 ## Acceptance criteria
 

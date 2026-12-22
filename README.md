@@ -28,7 +28,18 @@ The interface is available in English and Traditional Chinese (繁體中文); it
 
 See [docs/quick-start.md](docs/quick-start.md) for the install-the-DMG path and the build-from-source path, plus iPhone pairing and common first-run issues.
 
-Scripts and AI agents can control TrailMate too: see [docs/command-line.md](docs/command-line.md) for the `trailmate` command-line tool.
+-----
+
+## Use TrailMate from Claude and other AI tools
+
+AI assistants and scripts can move the iPhone for you: "teleport my iPhone to Taipei 101", "walk this route".
+
+1. In TrailMate, open **Settings → AI Control**, turn on **Enable AI control**, and click **Install** next to **Command-line tool**.
+2. Register TrailMate with your AI app:
+   - **Claude Desktop** — in TrailMate's **AI Control** settings, click **Copy** next to **MCP server**. In Claude Desktop, open **Settings → Developer → Edit Config**, paste the text into the file (if it already lists other servers, add only the `trailmate` entry), then quit and reopen Claude Desktop.
+   - **Claude Code** — run `claude mcp add --scope user trailmate -- /usr/local/bin/trailmate mcp`
+
+TrailMate has to be open, and the first connection still asks you for an administrator password on the Mac. The same `trailmate` command works in Terminal and scripts. See [docs/command-line.md](docs/command-line.md) for every command and tool.
 
 -----
 

@@ -51,8 +51,8 @@ TrailMate/
 │   ├── WanderRouteBuilder.swift       # chained MKDirections hops for Wander nearby
 │   └── Assets.xcassets                # (also: LanguagePreference, MockSimulationBackend, UITestSupport)
 │
-├── TrailMateClient/                   # command-socket client (Foundation only; compiled into TrailMateCLI and TrailMateTests)
-├── TrailMateCLI/                      # the `trailmate` command-line tool (swift-argument-parser)
+├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
+├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
 │
 ├── TrailMate.xcodeproj                # Xcode project (hand-managed, no XcodeGen)
 ├── TrailMate.entitlements
@@ -262,7 +262,15 @@ PLAY <udid> | PAUSE <udid> | STOP <udid> | SEEK <udid> <0…1> | CLEAR <udid>
 - `TrailMateClient/` implements the sending side of the protocol. `ClientRequest` validates and renders a line, `AppClient.perform(_:)` opens a connection, checks the greeting, sends the line, and returns a `ClientReply`, and `ExitStatus` classifies the outcome. It shares no source with the app: `ClientRequestTests` holds it to the app's own `Command.parse`, protocol version, and line limit.
 - `TrailMateCLI/` holds the swift-argument-parser commands on top. The app target does not link that package.
 
-`AppClient` uses one connection per request, so it has no session to restore when the app restarts. It waits 20 s for a reply, longer than the server's own 15 s dispatch timeout, so the app's `timeout` answer reaches the caller. A further front end, such as an MCP server, is another subcommand of the same tool that calls `AppClient`.
+`AppClient` uses one connection per request, so it has no session to restore when the app restarts. It waits 20 s for a reply, longer than the server's own 15 s dispatch timeout, so the app's `timeout` answer reaches the caller.
+
+**MCP server.** `trailmate mcp` is a second front end on the same client: hand-written JSON-RPC 2.0 over stdin and stdout, one message per line, without an MCP SDK.
+
+- `MCPServer` (in `TrailMateClient/`) handles one line at a time and has no I/O of its own; `MCPCommand` (in `TrailMateCLI/`) connects it to stdin and stdout. Only tool calls open the command socket.
+- It serves both eras of MCP. A request whose `_meta` names a protocol version follows revision 2026-07-28: no handshake, `server/discover`, and result fields such as `resultType`. Any other request follows the `initialize` handshake revisions, 2024-11-05 to 2025-11-25. The choice is made per request.
+- Tool calls run on one serial queue, so commands sent together reach the app in order. Everything else, such as `ping` or a cancellation, is handled at once. A call cancelled while queued is never sent.
+- `MCPTool+Catalog.swift` lists the tools: description, argument schema, annotations, and the `ClientRequest` each one sends. `MCPArguments` refuses unknown argument names, because ignoring a misspelt `device` could move the wrong iPhone.
+- A malformed message or unknown tool is a JSON-RPC error. Anything the model can act on, including TrailMate being closed, is a tool result with `isError`, worded by `MCPToolError`.
 
 The client finds the socket at the same Application Support path as `AppRuntimePaths.live`. `--socket` or `TRAILMATE_SOCKET` overrides it, which is how tests stay away from the live socket.
 

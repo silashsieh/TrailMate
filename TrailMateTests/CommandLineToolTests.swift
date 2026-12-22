@@ -229,7 +229,7 @@ struct CommandLineToolTests {
         let help = try await trailmate(["--help"], socket: Self.absentSocket)
         #expect(help.code == 0)
         for command in ["devices", "status", "connect", "disconnect", "teleport", "route",
-                        "play", "pause", "stop", "seek", "clear"] {
+                        "play", "pause", "stop", "seek", "clear", "mcp"] {
             #expect(help.stdout.contains("\n  \(command) "), "\(command) is missing")
         }
         for status in ExitStatus.allCases {

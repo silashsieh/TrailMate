@@ -7,12 +7,9 @@ struct ConnectionOptions: ParsableArguments {
     @Flag(help: "Print TrailMate's JSON reply, and nothing else, on stdout.")
     var json = false
 
-    @Option(help: ArgumentHelp(
-        "Use this socket instead of TrailMate's own. Overrides $\(SocketLocation.environmentKey).",
-        valueName: "path"))
-    var socket: String?
+    @OptionGroup var options: SocketOptions
 
-    var client: AppClient { AppClient(socketPath: SocketLocation.resolve(explicit: socket)) }
+    var client: AppClient { options.client }
 
     // For validate(): turns a request that cannot be sent into a usage error.
     static func check(_ request: @autoclosure () throws -> ClientRequest) throws {

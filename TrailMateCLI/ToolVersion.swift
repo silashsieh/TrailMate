@@ -5,14 +5,14 @@ import Foundation
 // the /usr/local/bin symlink.
 enum ToolVersion {
     static var current: String {
-        "\(appVersion ?? "unknown") (protocol \(ClientRequest.protocolVersion))"
+        "\(app) (protocol \(ClientRequest.protocolVersion))"
     }
 
-    private static var appVersion: String? {
-        guard let tool = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return nil }
+    static var app: String {
+        guard let tool = Bundle.main.executableURL?.resolvingSymlinksInPath() else { return "unknown" }
         // <app>/Contents/Helpers/trailmate -> <app>/Contents/Info.plist
         let plist = tool.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Info.plist")
-        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String
+        return NSDictionary(contentsOf: plist)?["CFBundleShortVersionString"] as? String ?? "unknown"
     }
 }

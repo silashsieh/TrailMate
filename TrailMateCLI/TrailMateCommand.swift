@@ -46,12 +46,10 @@ struct TrailMateCommand: ParsableCommand {
         }.joined(separator: "\n"))
         """,
         version: ToolVersion.current,
-        // To add a front end such as `trailmate mcp`, list its command here
-        // and have it call AppClient; nothing else in this target changes.
         subcommands: [
             DevicesCommand.self, StatusCommand.self, ConnectCommand.self, DisconnectCommand.self,
             TeleportCommand.self, RouteCommand.self, PlayCommand.self, PauseCommand.self,
-            StopCommand.self, SeekCommand.self, ClearCommand.self,
+            StopCommand.self, SeekCommand.self, ClearCommand.self, MCPCommand.self,
         ]
     )
 }

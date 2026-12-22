@@ -4,9 +4,8 @@ import Foundation
 // session to keep alive, reconnect, or resynchronize when the app restarts or
 // AI control is toggled. perform(_:) blocks its thread.
 //
-// This is the seam for other front ends (the CLI's commands today, an MCP
-// server next): build a ClientRequest, call perform, and pass on the reply's
-// rawLine.
+// Both front ends, the CLI's commands and the MCP server's tools, build a
+// ClientRequest and call perform.
 struct AppClient: Sendable {
     struct Timeouts: Sendable {
         // The app greets from its own thread as soon as it accepts.

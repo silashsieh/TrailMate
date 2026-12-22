@@ -2,7 +2,7 @@
 type: epic
 id: 041
 title: Telemetry plane — frequency-partitioned simulation state
-status: open
+status: in-progress
 milestone: v2.4.0
 issue:
 opened: 2026-07-10
@@ -35,6 +35,8 @@ evaluating any SwiftUI body**. That path is this epic.
 
 ## Goal
 
+> Built differently in December 2026: see Decisions. The July goal follows for the record.
+
 `SimulationActor` publishes two planes: a latest-wins `AsyncStream<TelemetryFrame>` for
 high-frequency values (consumed by non-SwiftUI code), and change-guarded, edge-triggered writes
 to the existing bridge for structural state (consumed by SwiftUI). `DeviceSession` exposes a
@@ -50,29 +52,29 @@ unchanged; the old snapshot path continues to feed the current SwiftUI `Map` unt
 
 ## Stories
 
-- [ ] Define `TelemetryFrame` (coordinate, leg progress, elapsed distance, route deviation,
-      recording point count) as a `Sendable` value type in its own file.
-- [ ] `SimulationActor` yields a frame into a per-actor `AsyncStream<TelemetryFrame>`
-      (`bufferingNewest(1)`) wherever it pushes snapshots today; expose the stream to
-      `DeviceSession`.
-- [ ] Split the bridge write path: telemetry fields and structural fields applied separately,
-      with per-field change guards so a same-value write never fires Observation.
-- [ ] Add `routeVersion: Int` to `DeviceSession`, bumped on every `routeCoordinates` assignment
-      (`didSet`).
-- [ ] Unit tests: latest-wins stream semantics under a slow consumer; change-guarded bridge
-      writes don't fire on same-value application; `routeVersion` bumps exactly on route
-      change (load, clear, draw, wander, GPX import).
-- [ ] Update the Concurrency Topology / snapshot-push paragraphs in
-      [[architecture]] in the same change.
+- [x] `SimulationStateBridge.mapCoordinate`: a position for the map only. The actor moves it on
+      every joystick tick and on every second playback tick.
+- [x] Skip equal coordinate writes on the bridge.
+- [x] Add `routeVersion` to `DeviceSession`, raised by `routeCoordinates`' `didSet`.
+- [x] Publish a playback state that changed inside a tick, and the last position when motion stops.
+- [x] Refuse to play a route with nothing to traverse.
+- [x] Unit tests on a manual clock, and the concurrency part of [[architecture]].
 
-## Open questions
-
-- Does `recordingPointCount` belong in `TelemetryFrame` only (it changes at 10 Hz while
-  recording), with the bridge's copy updated at a low rate for the sidebar? Default: yes —
-  counter in the frame, bridge updated by the same throttle as today.
+Dropped with the July design: `TelemetryFrame`, the `AsyncStream` per session, and the split write
+path with a guard for every field.
 
 ## Decisions made along the way
 
+- **One observed property instead of a stream (December 2026).** The map needs one value, the
+  position. An `@Observable` property that no view reads gives it that, always with the latest
+  value, and survives closing and reopening the window. A stream needed renewing, seeding and a rule
+  that it has one consumer.
+- **The dot is paced by counting ticks.** A 200 ms threshold against a 100 ms loop drifts between
+  every second and every third tick.
+- **Only coordinates are guarded by hand.** The `@Observable` macro already skips equal writes to
+  the other fields. `CLLocationCoordinate2D` is not `Equatable`, so it needs a helper, `isSame`.
+- **5 Hz stays (2026-12-23).** Measured in [[../v2.4.0-baseline|v2.4.0-baseline]].
+- *Superseded by the entries above; kept as history from here on.*
 - **Re-scheduled to v2.4.0 (2026-08-18, owner's call).** Moved out of v2.2.0 together with
   [[037-mkmapview-idle-cpu]], its only consumer, after PR #69 closed unmerged; v2.2.0 is now
   "Area serpentine and auto-update". This epic still lands first within v2.4.0 — it is the
@@ -104,9 +106,11 @@ unchanged; the old snapshot path continues to feed the current SwiftUI `Map` unt
 
 ## Acceptance criteria
 
-- [ ] App behavior and CPU profile are unchanged with this epic alone (it is substrate).
-- [ ] `AsyncStream<TelemetryFrame>` is available per session, latest-wins, and covered by
-      unit tests.
-- [ ] Bridge writes are change-guarded (verified by tests, and no Observation fan-out on
-      idle same-value pushes).
-- [ ] `routeVersion` increments on every route mutation path and nowhere else.
+- [ ] App behavior and CPU profile are unchanged with this epic alone. *The existing tests passed.
+      CPU was measured only together with [[037-mkmapview-idle-cpu]].*
+- [x] The map can follow the position without a SwiftUI view being evaluated. *Replaces "an
+      `AsyncStream<TelemetryFrame>` is available". `SimulationStateBridgeTests` and, in the real app,
+      the signposts in [[../v2.4.0-baseline|v2.4.0-baseline]].*
+- [x] Applying the same snapshot twice notifies nobody. *`SimulationStateBridgeTests`.*
+- [x] `routeVersion` rises on every route change and at no other time. *`DeviceSessionRouteTests`.
+      Every route source writes `routeCoordinates`.*

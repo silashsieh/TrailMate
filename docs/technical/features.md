@@ -16,13 +16,14 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 ### Map view
 
-- Full-pane MapKit view with pan / zoom.
+- Full-pane MapKit view with pan / zoom. It takes input everywhere except on the joystick circle, so dragging, right-click and long-press also work beside and below the stick (#87).
 - Search bar with `MKLocalSearchCompleter` autocomplete (used in the route From/To pickers and the standalone "Go to Location" search — see "Direct location entry").
 - Simulated position rendered as a distinct marker.
 - Right-click opens the destination menu at the pointer; a 0.5 s long-press is kept as a fallback trigger (see "Map-driven travel" below).
 - Camera position (center + span) persists across launches via `UserDefaults`; first launch defaults to Taipei.
 - The simulated position (red dot) is a live local state that exists with or without a device connected — teleport, route playback, and the joystick all move it offline, and a connected device mirrors it, snapping to its current spot the moment the session attaches (epic 028). It persists across launches and is restored on launch by default; first launch starts at the same Taipei landmark. "Restore last location on launch" (Settings window, ⌘,) opts out back to a start-empty launch — the position is recorded either way.
-- Follow control on the map overlay (next to Record) recenters on and tracks the simulated position, keeping the current zoom. Any manual camera gesture hands control back (MapKit user-tracking semantics); disabled until a simulated position exists; session-only, not persisted.
+- Follow control on the map overlay (next to Record) centers the simulated position and then keeps it near the center at the current zoom: the dot may drift up to 12% of the smaller visible side, then the map glides back. Panning, zooming or rotating the map turns it off, and so do drawing, focusing a saved item and clearing the location. Clicking, resizing the window and hiding the sidebar leave it on, and it moves on to a newly selected device that has a position. Disabled until a simulated position exists; session-only, not persisted.
+- The dot moves 5 times a second during route playback and 10 times a second with the joystick.
 - Pencil control beside them toggles freehand route drawing (see "Hand-drawn routes" below).
 
 ### Teleport
@@ -89,7 +90,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 - Armed on the **selected** device — no Start button, and regardless of connection, so the one physical controller / WASD / virtual stick drives one red dot at a time (switching the selected device re-homes the joystick). It steers the local position whether or not a device is attached; a connected device mirrors the motion (epic 028). The engine stays inert (no marker, and offline nothing to mirror) until a position seeds the integrator — the restored launch position or the first teleport; from then on, stick input drives the simulated location at the configured base speed.
 - Hardware game controller via `GameController.framework` (MFi / DualShock / Xbox / Joy-Con; hot-pluggable).
-- On-screen virtual stick (SwiftUI `DragGesture` inside a circular pad) as fallback. It floats in the map's bottom-trailing corner as a safe-area inset, so MapKit's built-in zoom and compass controls reflow above it and stay reachable instead of being occluded; the inset collapses when the stick is idle, returning the controls to the corner.
+- On-screen virtual stick (SwiftUI `DragGesture` inside a circular pad) as fallback. It floats in the map's bottom-trailing corner. Its space is reserved as MapKit safe area, so the built-in zoom and compass controls stay above it and reachable, while the map itself keeps its full size and takes input all around the stick. The space is always reserved, because the joystick is armed on the selected device all the time.
 - WASD + arrow-key input on the focused map view.
 - 10 Hz control tick, 10% dead zone.
 - Speed cap reuses the same `TransportMode` (including Custom km/h); the picker lives in the Route section and drives both engines.

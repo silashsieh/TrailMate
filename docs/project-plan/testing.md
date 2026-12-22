@@ -1,5 +1,10 @@
 # Testing Strategy
 
+**In progress for v2.4.0 (2026-12-23):** on `feat/037-map-surface` the unit suite passes 306 tests
+and the UI target compiles. The UI suite was not run. The CPU gate is recorded in
+[v2.4.0-baseline](v2.4.0-baseline.md), and the owner's hand checks are rows M01 to M10 of the
+[manual smoke plan](../../TrailMateTests/ManualSmokeTestPlan.md).
+
 **Status (2026-10-29):** v2.3.0/build 13 is published. The release-branch PR and main push passed
 build, unit, and UI CI; the signed DMG and deployed appcast were verified. The earlier local
 integrated unit run passed 241 tests, and its isolated UI run passed 16 tests with one explicit
@@ -26,6 +31,14 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
   via accessibility, so the Mac must have a GUI session (and the terminal may need an
   Automation/Accessibility grant on first run). Unit-only:
   `-skip-testing:TrailMateUITests`; UI-only: `-only-testing:TrailMateUITests`.
+- **Known problem: many runs in a row break saving preferences on the Mac.** Each test host creates
+  preference domains of its own (`com.sh.TrailMate.Tests.<uuid>` and others) and leaves small files
+  in `~/Library/Preferences`. On 2026-12-22 about 840 appeared within an hour. At 20:47 the user's
+  `cfprefsd` logged "Too many open files", and six hours later it still held 508 descriptors on that
+  folder and refused reads and writes from TrailMate, Activity Monitor and cmux alike. Sign:
+  `defaults write x.y z 1` fails with "Could not write domain". It did not recover by itself.
+  Logging out, or `killall cfprefsd`, starts a fresh one. The unit tests still pass in that state.
+  Not fixed yet: the tests should share or clean up their domains.
 - Local app-hosted UI runs should build with a unique test-only `PRODUCT_BUNDLE_IDENTIFIER`
   override and unique DerivedData, then use the same DerivedData for `test-without-building`.
   On the first WP10 UI run, macOS wrote to the personal
@@ -72,7 +85,13 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
 | `RecordingCaptureTests`, `RecordingsLibraryTests`, `RecordingLifecycleTests` | Per-session clean-point capture and monotonic timestamps, temporary-root GPX/index lifecycle, two-device isolation, selected-only visibility, explicit Stop persistence, and quit/removal discard. |
-| `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. |
+| `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
+| `SimulationStateBridgeTests` | Applying the same snapshot twice notifies nobody; moving the map dot wakes only readers of `mapCoordinate`. |
+| `NavigationEngineDegenerateRouteTests` | Empty, one-point and zero-length routes load safely and never play. |
+| `MapCameraTests`, `MapCoordinatorTests` | Follow, on a real map in a window nobody sees: it survives resizing, insets and movement; ends on pan, zoom, rotation and pitch; drift band, glides that land or miss, overlapping moves, session switches, and the region saved for the next launch. |
+| `MapContentRendererTests` | The map's content is updated by difference: nothing is rebuilt for an equal scene, a new `routeVersion` replaces one line, selection restyles in place, later stops are relabelled. |
+| `MapAreaLayoutTests` | The real `MapArea` with the joystick armed, at two window heights: every probed point takes input except on the stick (#87), and MapKit's controls stay clear of it (#57). |
+| `MapAreaInteractionTests` | The real `MapArea` with synthetic events: a position tick updates no scene, long-press, right-click menu, Follow button, steering keys, drawing and Esc. No test pans the map, because MapKit stops moving it in a window out of sight. |
 | `MenuBarStatusFormatterTests`, `ActivationPolicyDecisionTests` | Pure menu status and Dock/menu-bar reachability decisions across session, activity, and preference combinations. |
 | `TunnelBrokerReclaimTests` | Stale-tunneld reclaim loop (epic 031) via an injected probe/shutdown: skips when nothing's listening, reclaims then confirms the port frees, and reports failure when a tunneld won't die. No networking. |
 | `CoverageRouteBuilderTests` | Sweeping-mode serpentine geometry (epic 030): alternating lane order, a square centered on the selected point with side exactly `2 × radius`, containment plus a first point on the west edge, 70 m lane spacing against a CoreLocation reference, byte-identical output for identical inputs, the narrow-square single-lane case, invalid-input and point-cap failures, and `length ÷ speed` estimates. Distances are checked with `CLLocation.distance`, not the builder's own projection, so the suite is an independent oracle. Also covers `WanderMode(persisted:)`'s fallback to Random. Pure, nonisolated helper — no router, no map. |
@@ -157,6 +176,22 @@ beside a personal TrailMate instance.
 
 Query gotcha for future tests: SwiftUI exposes sidebar headers/buttons as accessibility
 *labels* but Form/row `Text`s as *values* — match the latter with a `value ==` predicate.
+
+## CPU gate (map work)
+
+CPU is measured in the real app, because a hidden or covered window makes MapKit pause and reads a
+false 0%. The figures and limits for v2.4.0 are in [v2.4.0-baseline](v2.4.0-baseline.md). To repeat:
+
+1. Export both commits with `git archive` and build each with `-configuration Release`,
+   `SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG $(inherited)'`, its own bundle ID and its own
+   DerivedData. The added condition compiles in the hooks above and leaves the optimizer on.
+2. Launch with `--uitest --uitest-mock-connection` and the two `TRAILMATE_TEST_…` variables, never
+   without them: only they keep the copy away from the real preferences, Application Support and
+   daemons. Without the mock flag, Connect also runs `pkill -f tm_daemon.py`.
+3. Drive it through the isolated `ai.sock`. Follow and the stick have no socket command. The 2026
+   run added a small hook for them to both scratch copies.
+4. Sample once a second, log whether the window is visible and active, and discard samples where it
+   is not. Alternate the builds.
 
 ## Coverage status and release gates
 

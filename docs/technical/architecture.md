@@ -14,7 +14,19 @@ TrailMate/
 │   ├── TrailMateApp.swift             # @main entry point; Window + Settings + MenuBarExtra scenes, AppDelegate
 │   ├── AppState.swift                 # device MANAGER (@Observable): owns N DeviceSessions + selected one, app-global tuning/libraries, AI dispatch
 │   ├── DeviceSession.swift            # per-device unit: connection lifecycle, its SimulationActor + bridge + DaemonBridge, route/playback state
-│   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + shared N-up map
+│   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + MapArea
+│   ├── MapArea.swift                  # the map with its joystick, keys and draw mode; builds the MapScene
+│   ├── MapControlsOverlay.swift       # chips above the map: status, Record, Follow, Draw, destination bar
+│   ├── DestinationMenu.swift          # right-click menu items (also: DestinationActionBar, RecordButton)
+│   ├── MapScene.swift                 # value types: what the map draws, and each session's position
+│   ├── MapSurface.swift               # NSViewRepresentable around the MKMapView
+│   ├── MapHostView.swift              # sizes the map and hands SwiftUI's safe area on to MapKit
+│   ├── ContextMenuMapView.swift       # MKMapView subclass: menu(for:), leaves the keyboard to SwiftUI
+│   ├── MapCoordinator.swift           # map delegate, position feed, long-press and draw recognizers
+│   ├── MapCamera.swift                # the only code that moves the camera; Follow (with CameraPose)
+│   ├── MapContentRenderer.swift       # routes, stroke, markers and dots, updated by difference
+│   ├── MapCameraPersistence.swift     # saved map region
+│   ├── MapPerf.swift                  # signposts for Instruments
 │   ├── DaemonBridge.swift             # Process wrapper, stdin/stdout IPC with one daemon (event-driven stdout reader)
 │   ├── DeviceDiscoveryService.swift   # USB/Wi-Fi device enumeration via tm_list_devices.py
 │   ├── CommandProtocol.swift          # AI command layer: verb parser + JSON response envelope (pure value types)
@@ -105,6 +117,7 @@ The appcast points at GitHub Release assets, so Pages contains no executables.
 │  SwiftUI Views                                           │  Presentation
 │  (ContentView: Sidebar, MapArea, PlaybackProgress,       │
 │   VirtualJoystickView, log sheet, SettingsView)          │
+│  MapArea → MapSurface → MapCoordinator → MKMapView       │
 ├──────────────────────────────────────────────────────────┤
 │  AppState — the device MANAGER (@MainActor @Observable)  │  Coordinator
 │  Owns N DeviceSessions + the selected one, app-global    │  (MainActor)
@@ -121,12 +134,13 @@ The appcast points at GitHub Release assets, so Pages contains no executables.
 │  One per session. Snapshot fields views observe:         │  (MainActor)
 │  simulatedCoordinate, nav playback state/progress,       │
 │  joystick active flag, route deviation, recording state. │
+│  mapCoordinate is for the map only, never for a view.    │
 │  Populated by its session's SimulationActor snapshot push.│
 ├──────────────────────────────────────────────────────────┤
 │  SimulationActor                                         │  Simulation core
 │  • Owns the engines as nonisolated stored properties.    │  (off MainActor)
 │  • 10 Hz aggregator loop, 1 Hz idle jitter, 5 Hz         │
-│    deviation check, throttled UI snapshot push.          │
+│    deviation check, throttled UI snapshot push, map dot. │
 │  • Holds the active SimulationBackend; calls             │
 │    setLocationQuiet synchronously on the hot path.       │
 │  • Owns each session's live RecordingCapture and the     │
@@ -197,7 +211,30 @@ Each actor also owns one `RecordingCapture`. It appends clean positions at the e
 
 Daemon stdin writes go through a serialized, failure-aware path with SIGPIPE protection. EPIPE, EOF, process exit, and `TUNNEL_DOWN` converge on one idempotent loss event for the owning session, so a broken pipe cannot terminate TrailMate or detach another device. The fake-pipe tests exercise those cases without starting Python or contacting tunneld.
 
-The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz so joystick steering does not rebuild MapKit faster than the loop cadence. The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
+The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz, because each one re-evaluates the SwiftUI views that show the position or the progress. A playback state that changed inside a tick, and the last position when motion stops, are published without the throttle. The map dot has its own path (see [Map surface](#map-surface)). The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
+
+## Map surface
+
+The map is an `MKMapView` that SwiftUI updates only when something the user can edit has changed (epics 037 and 041). Two paths lead to it:
+
+- **Structure.** `MapArea.body` builds a `MapScene` with the routes, markers and stroke. `updateNSView` hands it to `MapCoordinator`, and `MapContentRenderer` changes only what differs. Routes are compared by `DeviceSession.routeVersion`, never by coordinates.
+- **Position.** `SimulationActor` moves `SimulationStateBridge.mapCoordinate` on every second playback tick (5 Hz), on every joystick tick (10 Hz), and at once for teleport, stop, clear, scrub and seek. One task in `MapCoordinator` observes it for all sessions and assigns the annotation's `coordinate`. No SwiftUI view is evaluated.
+
+**Rules.** They keep an idle map at 0.4% CPU and a moving dot cheap.
+
+1. A position tick evaluates no `MapArea` body and touches no overlay. The body must not read `simulatedCoordinate`, `mapCoordinate`, `navigationProgress` or `recordingPointCount`. Reading them in an event handler is fine. Views that show them live in `MapControlsOverlay` or the sidebar.
+2. `MapCamera` is the only code that moves the camera.
+3. `MapArea.isFollowing` is the only Follow state the UI sees.
+4. **Never make room for a floating control by shrinking the map or its hit area. Reserve it with `additionalSafeAreaInsets`.** `MapHostView` gives the map its whole bounds and passes on the part of SwiftUI's safe area that AppKit does not already reserve. That moves only MapKit's controls and its centre. The joystick used to leave a strip across the whole width that took no input (#87).
+5. The simulation actor does not know that a map exists.
+
+**Follow** is on exactly as long as the camera is still where Follow put it. `MapCamera` remembers the pose (centre, scale, heading, pitch) after each of its own moves and compares it when MapKit reports a change, so it never has to ask which gesture moved the map. The dot may drift 12% of the smaller visible side before the map glides back in 0.3 s. During a glide the dot is not tracked, and it is checked again on landing. Reports from before the latest move of our own are dropped by a counter. The saved region is held the same way, and refitted at every size until the user moves the map.
+
+**Input.** The long-press and draw recognizers sit on the map and take points with `location(in: map)`. `MKMapView` is flipped, so its origin is top-left and y is never flipped by hand. Right-click and Control-click arrive through `menu(for:)`, which returns an `NSHostingMenu` of the SwiftUI `DestinationMenu`. The map refuses first responder and the recognizers do not delay events, so steering keys and Esc always reach SwiftUI.
+
+**Lifetime.** Closing the window stops the position task. The simulation keeps running, and a reopened window starts with the saved region, the current dots and Follow off. MapKit does not animate in a hidden or covered window, so camera moves there are immediate.
+
+**Measuring.** The `MapPerf` signposts (`dot-move`, `scene-apply`, `camera-glide`) show in Instruments what a tick costs. A tick must never show `scene-apply`. Results: [v2.4.0-baseline](../project-plan/v2.4.0-baseline.md).
 
 ## Daemon Protocol
 

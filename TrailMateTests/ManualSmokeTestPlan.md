@@ -55,6 +55,25 @@ Record `status · time · evidence` in the last column for each row. Use test-on
 
 For F13 and F19, capture the app log plus a process snapshot before and after. Distinguish the test account's processes from any unrelated process; never kill the owner's personal session to create a test condition. For F14, use observed attempt timestamps; attempt runtime adds to the 5-second interval. F16 replaces the older expectation that wake leaves the session disconnected when automatic recovery is enabled.
 
+## v2.4.0 map surface
+
+The map was rebuilt on `MKMapView` ([epic 037](../docs/project-plan/epics/037-mkmapview-idle-cpu.md)). These rows are for the **owner**. They need real input or a trained eye: every automated test so far used synthetic events. Keep v2.3.1 at hand for comparison, but do not run both copies at once. No device is needed except for M10.
+
+| ID / owner | Steps | Expected result | Status · time · evidence |
+|---|---|---|---|
+| M01 · Owner | With a route playing, use a real trackpad and a real mouse: pan with momentum, pinch, rotate, scroll wheel, zoom buttons. Do each with Follow off and with Follow on. | The map feels like v2.3.1. Each of these turns Follow off, and the map does not jump back afterwards. | `…` |
+| M02 · Owner | Turn Follow on and play at walking pace, then at about 54 km/h. While it follows, resize the window, hide the sidebar, click the map, and rest two fingers on the trackpad. | The dot drifts, then the map glides back to it. None of the four turns Follow off. Judge whether the drift (12%) feels right. | `…` |
+| M03 · Owner | In the lower quarter of the map, left of and below the joystick, drag, right-click and long-press. Repeat in a short window. | All three work everywhere except on the stick itself (#87). The zoom control and compass are not covered. | `…` |
+| M04 · Owner | Right-click and Control-click the map, in English and in 繁體中文, before and after a location and a route exist. | One menu opens at the pointer, with the coordinate as its header, the same items and separators as v2.3.1, and nothing cut off. | `…` |
+| M05 · Owner | Show start, stop, end and destination markers, a route and the dot, in light and in dark mode. Click them. | Colors, symbols, sizes and labels match v2.3.1. Clicking a marker does not enlarge it. | `…` |
+| M06 · Owner | Enter draw mode, start a stroke and press Esc. Draw again and finish. Steer with WASD and the arrow keys, also while holding the mouse button on the map. | The pointer changes. Esc leaves draw mode and keeps the old route. The finished stroke becomes a route. The dot stops when the key is released. | `…` |
+| M07 · Owner | Start playback, close the window, wait, and reopen it from the menu bar. | The dot is where the route has got to and keeps moving. Follow is off. | `…` |
+| M08 · Owner | Move and zoom the map, quit, and relaunch. Repeat after changing the window's shape. | Same center and same zoom, each time. | `…` |
+| M09 · Owner | Drag the playback scrubber, and play a very short route to its end. | The dot follows the thumb. At the end the controls return to Play and the dot is at the end of the route. | `…` |
+| M10 · Owner | Run two devices at once, play a route on each, and switch between them with Follow on. | Each has its own color, the selected one is larger, and Follow moves to the newly selected one. | `…` |
+
+Ask the reporter of #87 to confirm the fix on the release build. The report names neither the window size nor the macOS version.
+
 ## Packaging and production update
 
 These rows require release credentials and the final candidate; an ad-hoc copy cannot pass them. Record workflow URL/run ID and artifact hashes.

@@ -70,6 +70,11 @@ actor SimulationActor {
     private var activityToken: Any?
 
     private var lastDisplayPush: MonotonicTimeSource.Instant?
+    // A tick can change state no user action announces: the route ends inside
+    // nav.tick, or motion stops while the display throttle holds back the last
+    // position. These two say what the bridge still has to hear about.
+    private var lastPublishedPlaybackState: NavigationEngine.PlaybackState = .idle
+    private var movedLastTick = false
     private var lastDeviationCheck: MonotonicTimeSource.Instant?
     private var deviationStartedAt: MonotonicTimeSource.Instant?
 
@@ -136,6 +141,7 @@ actor SimulationActor {
         integrator.clear()
         lastEmittedCoordinate = nil
         lastDisplayPush = nil
+        movedLastTick = false
         deviationStartedAt = nil
         isScrubbing = false
         recordingCapture.discard()
@@ -214,9 +220,10 @@ actor SimulationActor {
         // ticking segment-0 velocity from there would trace a route-shaped
         // ghost path offset from the polyline. Covers the unseeded (nil
         // position) case too.
+        // A refused play (nothing to traverse) must not move it either.
         let startingFresh = nav.playbackState == .idle
         nav.play(multiplier: multiplier)
-        if startingFresh, let startPoint = nav.expectedPosition {
+        if startingFresh, nav.playbackState == .playing, let startPoint = nav.expectedPosition {
             integrator.reset(to: startPoint)
         }
         await pushSnapshotNow()
@@ -456,7 +463,12 @@ actor SimulationActor {
         guard anyContribution else {
             // Engines inactive — reset deviation tracking and push state only
             // if it just changed (caller doesn't need 10 Hz no-op snapshots).
-            if bridge_routeDeviationMeters != 0 || deviationStartedAt != nil {
+            // The first tick after motion always pushes: the throttle may have
+            // dropped the last position, and "Route here" starts from it.
+            if movedLastTick
+                || nav.playbackState != lastPublishedPlaybackState
+                || bridge_routeDeviationMeters != 0 || deviationStartedAt != nil {
+                movedLastTick = false
                 deviationStartedAt = nil
                 await pushSnapshotNow(routeDeviationMeters: 0)
             }
@@ -466,9 +478,15 @@ actor SimulationActor {
         integrator.step(vx: vx, vy: vy, dt: dt)
         guard let pos = integrator.position else { return }
         emit(pos)
+        movedLastTick = true
 
         if nav.playbackState == .playing {
             await maybeCheckDeviation(pos: pos)
+        } else if nav.playbackState != lastPublishedPlaybackState {
+            // The route ended inside this tick. Unthrottled: a dropped push
+            // would leave the controls on "playing" with nothing to retry it.
+            deviationStartedAt = nil
+            await pushSnapshotNow(routeDeviationMeters: 0)
         } else {
             // Joystick-only (no route playing) still needs the bridge updated
             // so SwiftUI sees the moving coordinate. Without this push, emit()
@@ -550,6 +568,7 @@ actor SimulationActor {
         lastDisplayPush = now
         bridge_routeDeviationMeters = routeDeviationMeters
         let snap = makeSnapshot(routeDeviationMeters: routeDeviationMeters)
+        lastPublishedPlaybackState = snap.navigationPlaybackState
         snapshotObserver?(snap)
         let bridge = self.bridge
         Task { @MainActor in bridge.apply(snap) }
@@ -561,6 +580,7 @@ actor SimulationActor {
         bridge_routeDeviationMeters = dev
         lastDisplayPush = monotonicTime.now
         let snap = makeSnapshot(routeDeviationMeters: dev)
+        lastPublishedPlaybackState = snap.navigationPlaybackState
         snapshotObserver?(snap)
         let bridge = self.bridge
         Task { @MainActor in bridge.apply(snap) }

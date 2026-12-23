@@ -17,16 +17,15 @@ struct MapCoordinatorTests {
     @Test func followCentresOnTheSelectedSession() async {
         let h = await Harness(a: Self.taipei, b: Self.taichung)
         h.follow()
+        #expect(await h.wait { h.offset(of: Self.taipei) < 1 })
         await h.settle()
         #expect(h.isFollowing)
-        #expect(h.offset(of: Self.taipei) < 1)
     }
 
     @Test func followWithNoPositionTurnsItselfOffAgain() async {
         let h = await Harness(a: nil, b: Self.taichung)
         h.follow()
-        await h.settle()
-        #expect(!h.isFollowing)
+        #expect(await h.wait { !h.isFollowing })
         #expect(!h.coordinator.camera.isFollowing)
     }
 
@@ -36,16 +35,16 @@ struct MapCoordinatorTests {
         await h.settle()
 
         h.select(.b)
+        #expect(await h.wait { h.offset(of: Self.taichung) < 1 })
         await h.settle()
         #expect(h.isFollowing)
-        #expect(h.offset(of: Self.taichung) < 1)
 
         h.positions.a = nil
+        #expect(await h.wait { h.dotCount == 1 })
         await h.settle()
         #expect(h.isFollowing)
         h.select(.a)
-        await h.settle()
-        #expect(!h.isFollowing)
+        #expect(await h.wait { !h.isFollowing })
     }
 
     @Test func clearingThePositionEndsFollowAndRemovesTheDot() async {
@@ -54,8 +53,7 @@ struct MapCoordinatorTests {
         await h.settle()
         #expect(h.dotCount == 1)
         h.positions.a = nil
-        await h.settle()
-        #expect(!h.isFollowing)
+        #expect(await h.wait { !h.isFollowing })
         #expect(h.dotCount == 0)
     }
 
@@ -64,8 +62,7 @@ struct MapCoordinatorTests {
         h.follow()
         await h.settle()
         h.map.setCenter(Self.taichung, animated: false)
-        await h.settle()
-        #expect(!h.isFollowing)
+        #expect(await h.wait { !h.isFollowing })
     }
 
     // MARK: - Overlapping glides
@@ -103,8 +100,7 @@ struct MapCoordinatorTests {
         h.coordinator.camera.animates = { _ in false }
         h.map.park(at: Self.taipei)
         h.coordinator.mapView(h.map, regionDidChangeAnimated: true)
-        await h.settle()
-        #expect(h.coordinator.camera.stamp > stamp)
+        #expect(await h.wait { h.coordinator.camera.stamp > stamp })
         #expect(h.isFollowing)
         #expect(h.offset(of: Self.taichung) < 1)
     }
@@ -117,8 +113,7 @@ struct MapCoordinatorTests {
         await h.settle()
         h.focus = MapFocusRequest(region: MapRegionMath.region(around: Self.taichung))
         h.update()
-        await h.settle()
-        #expect(!h.isFollowing)
+        #expect(await h.wait { !h.isFollowing })
         #expect(h.offset(of: Self.taichung) < 1)
 
         // Applying the same request again must not pull the map back.
@@ -169,8 +164,7 @@ struct MapCoordinatorTests {
     @Test func whereTheUserLeavesTheMapIsSaved() async throws {
         let h = await Harness(a: nil, b: nil)
         h.map.setCenter(Self.taichung, animated: false)
-        await h.settle()
-        #expect(isSame(h.savedRegion, h.map.region, tolerance: 1e-6))
+        #expect(await h.wait { isSame(h.savedRegion, h.map.region, tolerance: 1e-6) })
         #expect(abs(h.savedRegion.center.latitude - Self.taichung.latitude) < 0.001)
 
         // A zoom from the restored region keeps its centre.
@@ -178,8 +172,7 @@ struct MapCoordinatorTests {
         let zoomed = try #require(fresh.map.camera.copy() as? MKMapCamera)
         zoomed.centerCoordinateDistance /= 4
         fresh.map.setCamera(zoomed, animated: false)
-        await fresh.settle()
-        #expect(isSame(fresh.savedRegion, fresh.map.region, tolerance: 1e-6))
+        #expect(await fresh.wait { isSame(fresh.savedRegion, fresh.map.region, tolerance: 1e-6) })
         #expect(fresh.savedRegion.span.latitudeDelta < 0.02)
     }
 
@@ -251,6 +244,9 @@ struct MapCoordinatorTests {
             coordinator = MapCoordinator(surface)
             coordinator.attach(map)
             update()
+            // Follow needs to know the positions first.
+            let expected = [a, b].count { $0 != nil }
+            _ = await wait { dotCount == expected }
             await settle()
         }
 
@@ -277,7 +273,17 @@ struct MapCoordinatorTests {
             update()
         }
 
-        // Positions arrive through an async sequence and reports a turn late.
+        // Positions arrive through an async sequence and reports a turn late. Wait
+        // for what should happen: on a busy machine it can take seconds. Settle only
+        // before checking that nothing did.
+        func wait(until condition: () -> Bool) async -> Bool {
+            for _ in 0..<500 {
+                if condition() { return true }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return condition()
+        }
+
         func settle() async { try? await Task.sleep(for: .milliseconds(150)) }
 
         private var surface: MapSurface {
@@ -291,7 +297,8 @@ struct MapCoordinatorTests {
                 isDrawing: isDrawing,
                 insets: EdgeInsets(),
                 defaults: defaults,
-                isFollowing: Binding { [unowned self] in isFollowing } set: { [unowned self] in isFollowing = $0 },
+                // Weak, because the coordinator writes a turn late and the test may be over.
+                isFollowing: Binding { [weak self] in self?.isFollowing ?? false } set: { [weak self] in self?.isFollowing = $0 },
                 positions: { [.init(id: a, coordinate: positions.a), .init(id: b, coordinate: positions.b)] },
                 onLongPress: { _ in },
                 onStroke: { _ in },

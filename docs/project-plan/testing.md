@@ -153,8 +153,14 @@ Coverage:
   the isolated fixture did reach the indexed drop handler and persist the reordered routes, but
   the complete drag matrix and MenuBarExtra interaction remain in the manual plan.
 
-Every UI test launches with its own `UserDefaults` suite and temporary runtime root, then removes
-those fixtures after the app terminates. Hosted unit tests use a separate process-level domain/root
+- **Joystick and the map beside it.** A real mouse drag on the stick moves the dot until release, and
+  the strip beside the stick takes drags and right-clicks (#87). Hosted unit tests cannot do this:
+  events handed to a window never reach the stick's SwiftUI gesture. In UI tests, drag with
+  `click(forDuration:thenDragTo:…)`; `press(forDuration:thenDragTo:…)` compiles on macOS and moves
+  nothing.
+
+Every UI test starts with an empty `UserDefaults` domain and its own temporary runtime root, which it
+removes after the app terminates. Hosted unit tests use a separate process-level domain/root
 and explicit temporary roots for AppState fixtures. Sparkle's test controller does not construct
 the live updater, read its app-domain preferences, or contact the feed. The UI app still needs the
 test-only bundle ID override above to isolate AppKit's own preference writes. Tests must not run

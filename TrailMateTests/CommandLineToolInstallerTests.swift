@@ -239,6 +239,14 @@ struct CommandLineToolInstallerTests {
         #expect(ScriptProcess.result(fromAppleScriptError: "odd") == .finished(code: 1, message: "odd"))
     }
 
+    // Seen on macOS 27.0.1, where osascript logs to the same stream.
+    @Test func logLinesBeforeTheErrorAreNotShown() {
+        let log = "2026-12-23 14:56:54.328 osascript[1:2] [xprotect] Rule path is not accessible\n"
+        #expect(ScriptProcess.result(fromAppleScriptError: log + "159:186: execution error: said no (73)\n")
+            == .finished(code: 73, message: "said no"))
+        #expect(ScriptProcess.result(fromAppleScriptError: log + "0:112: execution error: User canceled. (-128)\n") == .cancelled)
+    }
+
     // MARK: - MCP registration
 
     @Test func mcpRegistrationNamesTheInstalledCommand() throws {

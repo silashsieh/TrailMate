@@ -42,9 +42,10 @@ nonisolated enum ScriptProcess {
             return .finished(code: 1, message: text)
         }
         if code == -128 { return .cancelled }
-        let message = text[..<match.range.lowerBound]
-            .replacing(#/^.*execution error: /#, with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // macOS may write log lines of its own before the error.
+        let output = text[..<match.range.lowerBound]
+        let start = output.firstRange(of: "execution error: ")?.upperBound ?? output.startIndex
+        let message = output[start...].trimmingCharacters(in: .whitespacesAndNewlines)
         return .finished(code: code, message: message)
     }
 

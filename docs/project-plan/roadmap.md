@@ -38,16 +38,20 @@ LIMIT 10
 Dataview can't render on GitHub, so here's the current picture in prose. Keep it loosely in
 sync at release cuts; the epic files remain authoritative.
 
+- **Published stable (v2.4.0 — 2026-12-24) — New map surface, CLI and MCP server; post-release acceptance open:**
+  [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md) is done.
+  [041 — Telemetry plane](epics/041-telemetry-plane.md),
+  [037 — Map-surface re-architecture on MKMapView](epics/037-mkmapview-idle-cpu.md) and
+  [023 — `trailmate` CLI + MCP server](epics/023-cli-mcp-shim.md) shipped too
+  (build plan: [v2.4.0-design](v2.4.0-design.md); measurements: [v2.4.0-baseline](v2.4.0-baseline.md)).
+  The [release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.0) closed #54 and #87. Its
+  signature, notarization and update feed were verified on the public download. The three epics stay
+  in progress until these are checked by hand: the map with a real trackpad, installing the command
+  through the administrator prompt, a real MCP client, and the update from v2.3.1. Playback uses 5.7%
+  CPU against a limit of 5%, which was known when the owner released it; most of it is the sidebar
+  and other readouts. PR #69 was replaced by a smaller design.
 - **Shipped (v2.1.3 — 2026-09-03) — Sparkle bootstrap hotfix:**
   [047 — Repair the Sparkle bootstrap and DMG integrity checks](epics/047-repair-sparkle-bootstrap.md).
-- **v2.4.0 — Map-surface re-architecture (idle CPU), AI/CLI surface & docs polish:**
-  [041 — Telemetry plane: frequency-partitioned simulation state](epics/041-telemetry-plane.md),
-  [037 — Map-surface re-architecture: MKMapView on the telemetry plane for idle CPU](epics/037-mkmapview-idle-cpu.md)
-  (build plan: [v2.4.0-design](v2.4.0-design.md); measurements: [v2.4.0-baseline](v2.4.0-baseline.md)).
-  A first version from July 2026 (PR #69) closed unmerged and was replaced by a smaller design —
-  see each epic's Decisions section. Moved in from v2.3.0 on 2026-09-03: [023 — `trailmate` CLI + stdio MCP shim](epics/023-cli-mcp-shim.md),
-  [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md) (the screenshots follow
-  the new map surface).
 - **Published stable (v2.3.0 — 2026-10-29) — Correctness, connection robustness & test coverage; post-release acceptance open:**
   [033 — Refresh test & UI coverage for features shipped since v2.0.0](epics/033-refresh-test-coverage.md),
   [039 — Fix saved-items drag-reorder](epics/039-fix-saved-items-reorder.md),

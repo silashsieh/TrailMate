@@ -58,9 +58,9 @@ Both reach the same `AppState.dispatch(_:)` facade through the socket, so the
       `Contents/Helpers/`, `--json`/stderr split, distinct exit codes, agent-quality `--help`.
 - [ ] PATH symlink installer (VS Code pattern). Built and tested in temporary directories; the
       real administrator prompt has not been tried by hand.
-- [ ] CLI packaging, signed under the host identity (ad-hoc when no Developer ID). Done by the
+- [x] CLI packaging, signed under the host identity (ad-hoc when no Developer ID). Done by the
       app target's embed phase rather than `packaging/build.sh`, and checked by `release.sh`.
-      The ad-hoc build passes; the Developer ID build has not been run.
+      The ad-hoc and Developer ID builds both pass; the published v2.4.0 carries the signed tool.
 - [x] stdio MCP shim: hand-rolled JSON-RPC 2.0 (initialize / tools-list / tools-call,
       < 500 lines, zero deps), spawned by the AI client, relaying to the same socket;
       registered via a stable symlink, not a bundle path. 499 lines of code, not counting
@@ -183,8 +183,9 @@ Needs a person, a device, or signing credentials before the epic can close:
 - [ ] Install and uninstall from Settings on a Mac where `/usr/local/bin` is protected: approve
       the administrator prompt once, and cancel it once.
 - [ ] Drive a real iPhone with the installed tool: `connect --wait`, `teleport`, `route`,
-      `play`, `status`.
-- [ ] A Developer ID build of `release.sh`, so its check of the tool's signature, timestamp, and
+      `play`, `status`. *On 2026-12-23 `status`, `teleport`, `route`, `play` and `stop` moved a real
+      iPhone 18 Pro through the embedded tool. Still open: `connect --wait` and the installed link.*
+- [x] A Developer ID build of `release.sh`, so its check of the tool's signature, timestamp, and
       entitlements runs for real.
 - [ ] Register `trailmate mcp` in Claude Desktop and in Claude Code through the installed link,
       and teleport a real iPhone from each. So far its replies were checked against the official
@@ -201,5 +202,5 @@ Needs a person, a device, or signing credentials before the epic can close:
       pymobiledevice3 stack, no sudo prompt).
 - [ ] The MCP shim registers into Claude Desktop, advertises TrailMate tools via tools-list,
       and a tools-call teleports a connected device through the socket.
-- [ ] Docs updated; the "not yet built / deferred" caveats in features.md, architecture.md,
+- [x] Docs updated; the "not yet built / deferred" caveats in features.md, architecture.md,
       and CLAUDE.md are removed; GitHub issue #54 closed via `Closes #54`.

@@ -12,7 +12,6 @@ import XCTest
 // expose *values* — hence the value predicates.
 final class TrailMateUITests: XCTestCase {
     private var app: XCUIApplication!
-    private var isolatedDefaultsSuiteName: String!
     private var isolatedRuntimeRoot: URL!
 
     @MainActor
@@ -20,17 +19,16 @@ final class TrailMateUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         let isolationID = UUID().uuidString
-        isolatedDefaultsSuiteName = "com.sh.TrailMate.UITests.\(isolationID)"
         isolatedRuntimeRoot = URL(fileURLWithPath: "/tmp", isDirectory: true)
             .appendingPathComponent("TrailMate-UITests-\(isolationID)", isDirectory: true)
-        UserDefaults(suiteName: isolatedDefaultsSuiteName)?
-            .removePersistentDomain(forName: isolatedDefaultsSuiteName)
         try? FileManager.default.removeItem(at: isolatedRuntimeRoot)
         // Base flag for every UI test: suppresses the real device lister so no
         // Local Network permission dialog appears on a clean CI user. Tests
         // append the specific --uitest-* hooks they need before launching.
         app.launchArguments = ["--uitest"]
-        app.launchEnvironment["TRAILMATE_TEST_DEFAULTS_SUITE"] = isolatedDefaultsSuiteName
+        // One name for all tests. The app empties the domain when it sees a new
+        // runtime root (see UITestSupport.defaults).
+        app.launchEnvironment["TRAILMATE_TEST_DEFAULTS_SUITE"] = "com.sh.TrailMate.UITests"
         app.launchEnvironment["TRAILMATE_TEST_RUNTIME_ROOT"] = isolatedRuntimeRoot.path
     }
 
@@ -38,10 +36,7 @@ final class TrailMateUITests: XCTestCase {
     override func tearDownWithError() throws {
         app.terminate()
         app = nil
-        UserDefaults(suiteName: isolatedDefaultsSuiteName)?
-            .removePersistentDomain(forName: isolatedDefaultsSuiteName)
         try? FileManager.default.removeItem(at: isolatedRuntimeRoot)
-        isolatedDefaultsSuiteName = nil
         isolatedRuntimeRoot = nil
     }
 

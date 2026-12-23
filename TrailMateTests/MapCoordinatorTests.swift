@@ -233,7 +233,7 @@ struct MapCoordinatorTests {
         private var selection = Selection.a
         private let a = UUID()
         private let b = UUID()
-        private let defaultsSuite = "com.sh.TrailMate.Tests.\(UUID().uuidString)"
+        private let defaultsSuite = TestDefaults.checkOut()
         private let defaults: UserDefaults
 
         // Starts a little away from both sessions unless told otherwise.
@@ -256,7 +256,7 @@ struct MapCoordinatorTests {
 
         isolated deinit {
             coordinator.stop()
-            defaults.removePersistentDomain(forName: defaultsSuite)
+            TestDefaults.checkIn(defaultsSuite)
         }
 
         var savedRegion: MKCoordinateRegion { MapCameraPersistence.loadRegion(from: defaults) }

@@ -13,14 +13,13 @@ final class IsolatedTestRuntime {
         rootDirectory = URL(fileURLWithPath: "/tmp", isDirectory: true)
             .appendingPathComponent("TrailMate-Tests-\(identifier)", isDirectory: true)
         runtimePaths = AppRuntimePaths(rootDirectory: rootDirectory)
-        defaultsSuiteName = "com.sh.TrailMate.Tests.\(identifier)"
+        defaultsSuiteName = TestDefaults.checkOut()
         defaults = UserDefaults(suiteName: defaultsSuiteName)!
-        defaults.removePersistentDomain(forName: defaultsSuiteName)
         try FileManager.default.createDirectory(at: rootDirectory, withIntermediateDirectories: true)
     }
 
     func cleanup() {
-        defaults.removePersistentDomain(forName: defaultsSuiteName)
+        TestDefaults.checkIn(defaultsSuiteName)
         try? FileManager.default.removeItem(at: rootDirectory)
     }
 }

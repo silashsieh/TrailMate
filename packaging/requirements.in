@@ -1,0 +1,3 @@
+# What the bundled Python daemon needs. Change the version here, then run
+# ./packaging/update-requirements.sh to lock the whole dependency tree.
+pymobiledevice3==11.83.0

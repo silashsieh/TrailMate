@@ -27,7 +27,7 @@ import sys
 # Copyleft packages we already account for in LICENSING.md. A copyleft package
 # NOT in this set is new since the docs were last reviewed — warn loudly.
 KNOWN_COPYLEFT = {
-    "pymobiledevice3", "ipsw-parser", "opack2", "pyiosbackup", "pygnuutils",
+    "pymobiledevice3", "opack2", "pyiosbackup", "pygnuutils",
     "pylzss", "certifi",
     # pymobiledevice3's bundled pure-Python TCP/IP stack (PyTCP), all GPLv3.
     "pmd-net-addr", "pmd-net-proto", "pmd-pytcp",

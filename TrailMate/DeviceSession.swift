@@ -61,7 +61,12 @@ final class DeviceSession: Identifiable {
     var fromCoordinate: CLLocationCoordinate2D?
     var toCoordinate: CLLocationCoordinate2D?
     var stops: [RouteStop] = []
-    var routeCoordinates: [CLLocationCoordinate2D] = []
+    var routeCoordinates: [CLLocationCoordinate2D] = [] {
+        didSet { routeVersion &+= 1 }
+    }
+    // Lets the map tell whether a route changed without comparing thousands of
+    // vertices. Every route source writes routeCoordinates, so all of them bump it.
+    private(set) var routeVersion = 0
     var isCalculatingRoute = false
 
     private var daemonBridge: (any SimulationBackend)?
@@ -788,8 +793,15 @@ final class DeviceSession: Identifiable {
         manager.addLog(String(format: "Drawn route: %.1f km, ~%.0f min (%@)", meters / 1000, estMin, manager.transportLabel))
     }
 
+    var canPlayRoute: Bool { NavigationEngine.canPlay(routeCoordinates) }
+
     func startPlayback() {
         guard !routeCoordinates.isEmpty else { return }
+        // The engine refuses such a route, so do not log that it is playing.
+        guard canPlayRoute else {
+            manager.addLog("This route has no length to play.")
+            return
+        }
         let mult = manager.speedMultiplier
         manager.addLog(String(format: "Playing route at %.0f×%@...", mult, loopLogSuffix))
         Task { await sim.play(multiplier: mult) }

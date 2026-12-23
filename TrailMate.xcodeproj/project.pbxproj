@@ -10,6 +10,8 @@
 		4A1CEE922FBC5FE300672138 /* PythonResources in Resources */ = {isa = PBXBuildFile; fileRef = 4A1CEE912FBC5FE300672138 /* PythonResources */; };
 		4A5A00012FD0000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 4A5A00022FD0000000000002 /* Sparkle */; };
 		4A94F2102FB4CFAF00221C1B /* TrailMate.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4A94F20F2FB4CFAF00221C1B /* TrailMate.icon */; };
+		4A2300003000000000000006 /* trailmate in Embed Command-Line Tool */ = {isa = PBXBuildFile; fileRef = 4A2300003000000000000002 /* trailmate */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		4A2300003000000000000007 /* ArgumentParser in Frameworks */ = {isa = PBXBuildFile; productRef = 4A230000300000000000000D /* ArgumentParser */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,11 +29,33 @@
 			remoteGlobalIDString = 4AADFA892FB4451A00B2AA6A;
 			remoteInfo = TrailMate;
 		};
+		4A2300003000000000000008 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4AADFA822FB4451A00B2AA6A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4A2300003000000000000001;
+			remoteInfo = TrailMateCLI;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4A2300003000000000000005 /* Embed Command-Line Tool */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Contents/Helpers;
+			dstSubfolderSpec = 1;
+			files = (
+				4A2300003000000000000006 /* trailmate in Embed Command-Line Tool */,
+			);
+			name = "Embed Command-Line Tool";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		4A1CEE912FBC5FE300672138 /* PythonResources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = PythonResources; sourceTree = "<group>"; };
 		4A94F20F2FB4CFAF00221C1B /* TrailMate.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = TrailMate.icon; sourceTree = "<group>"; };
+		4A2300003000000000000002 /* trailmate */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = trailmate; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AADFA8A2FB4451A00B2AA6A /* TrailMate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TrailMate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AADFA992FB4451C00B2AA6A /* TrailMateTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TrailMateTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4AADFAA32FB4451C00B2AA6A /* TrailMateUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TrailMateUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -53,6 +77,16 @@
 		4AADFAA62FB4451C00B2AA6A /* TrailMateUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = TrailMateUITests;
+			sourceTree = "<group>";
+		};
+		4A230000300000000000000A /* TrailMateCLI */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TrailMateCLI;
+			sourceTree = "<group>";
+		};
+		4A230000300000000000000B /* TrailMateClient */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TrailMateClient;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +114,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4A2300003000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A2300003000000000000007 /* ArgumentParser in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -91,6 +133,8 @@
 				4A94F20F2FB4CFAF00221C1B /* TrailMate.icon */,
 				4AADFAB62FB446D500B2AA6A /* README.md */,
 				4AADFA8C2FB4451A00B2AA6A /* TrailMate */,
+				4A230000300000000000000A /* TrailMateCLI */,
+				4A230000300000000000000B /* TrailMateClient */,
 				4AADFA9C2FB4451C00B2AA6A /* TrailMateTests */,
 				4AADFAA62FB4451C00B2AA6A /* TrailMateUITests */,
 				4AADFA8B2FB4451A00B2AA6A /* Products */,
@@ -101,6 +145,7 @@
 			isa = PBXGroup;
 			children = (
 				4AADFA8A2FB4451A00B2AA6A /* TrailMate.app */,
+				4A2300003000000000000002 /* trailmate */,
 				4AADFA992FB4451C00B2AA6A /* TrailMateTests.xctest */,
 				4AADFAA32FB4451C00B2AA6A /* TrailMateUITests.xctest */,
 			);
@@ -117,11 +162,13 @@
 				4AADFA862FB4451A00B2AA6A /* Sources */,
 				4AADFA872FB4451A00B2AA6A /* Frameworks */,
 				4AADFA882FB4451A00B2AA6A /* Resources */,
+				4A2300003000000000000005 /* Embed Command-Line Tool */,
 				4A1C22122FBC5BF400672138 /* Re-sign embedded Python binaries */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4A2300003000000000000009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4AADFA8C2FB4451A00B2AA6A /* TrailMate */,
@@ -149,6 +196,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				4AADFA9C2FB4451C00B2AA6A /* TrailMateTests */,
+				4A230000300000000000000B /* TrailMateClient */,
 			);
 			name = TrailMateTests;
 			packageProductDependencies = (
@@ -180,6 +228,29 @@
 			productReference = 4AADFAA32FB4451C00B2AA6A /* TrailMateUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		4A2300003000000000000001 /* TrailMateCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4A230000300000000000000E /* Build configuration list for PBXNativeTarget "TrailMateCLI" */;
+			buildPhases = (
+				4A2300003000000000000003 /* Sources */,
+				4A2300003000000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4A230000300000000000000A /* TrailMateCLI */,
+				4A230000300000000000000B /* TrailMateClient */,
+			);
+			name = TrailMateCLI;
+			packageProductDependencies = (
+				4A230000300000000000000D /* ArgumentParser */,
+			);
+			productName = TrailMateCLI;
+			productReference = 4A2300003000000000000002 /* trailmate */;
+			productType = "com.apple.product-type.tool";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -190,6 +261,9 @@
 				LastSwiftUpdateCheck = 2640;
 				LastUpgradeCheck = 2640;
 				TargetAttributes = {
+					4A2300003000000000000001 = {
+						CreatedOnToolsVersion = 27.3;
+					};
 					4AADFA892FB4451A00B2AA6A = {
 						CreatedOnToolsVersion = 26.4.1;
 					};
@@ -217,6 +291,7 @@
 			productRefGroup = 4AADFA8B2FB4451A00B2AA6A /* Products */;
 			packageReferences = (
 				4A5A00032FD0000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */,
+				4A230000300000000000000C /* XCRemoteSwiftPackageReference "swift-argument-parser" */,
 			);
 			projectDirPath = "";
 			projectRoot = "";
@@ -224,6 +299,7 @@
 				4AADFA892FB4451A00B2AA6A /* TrailMate */,
 				4AADFA982FB4451C00B2AA6A /* TrailMateTests */,
 				4AADFAA22FB4451C00B2AA6A /* TrailMateUITests */,
+				4A2300003000000000000001 /* TrailMateCLI */,
 			);
 		};
 /* End PBXProject section */
@@ -297,6 +373,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4A2300003000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -310,6 +393,11 @@
 			target = 4AADFA892FB4451A00B2AA6A /* TrailMate */;
 			targetProxy = 4AADFAA42FB4451C00B2AA6A /* PBXContainerItemProxy */;
 		};
+		4A2300003000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4A2300003000000000000001 /* TrailMateCLI */;
+			targetProxy = 4A2300003000000000000008 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -321,6 +409,14 @@
 				version = 2.9.6;
 			};
 		};
+		4A230000300000000000000C /* XCRemoteSwiftPackageReference "swift-argument-parser" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-argument-parser";
+			requirement = {
+				kind = exactVersion;
+				version = 1.8.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -328,6 +424,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 4A5A00032FD0000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
+		};
+		4A230000300000000000000D /* ArgumentParser */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4A230000300000000000000C /* XCRemoteSwiftPackageReference "swift-argument-parser" */;
+			productName = ArgumentParser;
 		};
 /* End XCSwiftPackageProductDependency section */
 
@@ -462,7 +563,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = M8M8MCWC7X;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -481,7 +582,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -510,7 +611,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = M8M8MCWC7X;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -529,7 +630,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.3.1;
+				MARKETING_VERSION = 2.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -628,6 +729,48 @@
 			};
 			name = Release;
 		};
+		4A230000300000000000000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TrailMate.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				DEVELOPMENT_TEAM = M8M8MCWC7X;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate.cli;
+				PRODUCT_MODULE_NAME = TrailMateCLI;
+				PRODUCT_NAME = trailmate;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		4A2300003000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TrailMate.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Developer ID Application";
+				CODE_SIGN_STYLE = Automatic;
+				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
+				DEVELOPMENT_TEAM = M8M8MCWC7X;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.4;
+				PRODUCT_BUNDLE_IDENTIFIER = com.shihlien.TrailMate.cli;
+				PRODUCT_MODULE_NAME = TrailMateCLI;
+				PRODUCT_NAME = trailmate;
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -663,6 +806,15 @@
 			buildConfigurations = (
 				4AADFAB42FB4451C00B2AA6A /* Debug */,
 				4AADFAB52FB4451C00B2AA6A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4A230000300000000000000E /* Build configuration list for PBXNativeTarget "TrailMateCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4A230000300000000000000F /* Debug */,
+				4A2300003000000000000010 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

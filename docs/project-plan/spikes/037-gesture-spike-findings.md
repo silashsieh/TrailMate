@@ -102,6 +102,10 @@ we have no single-click action, so this does not arise.)
 
 ## Coordinate-conversion notes
 
+> **Correction (December 2026).** `MKMapView` *is* flipped: `isFlipped` returned true on macOS 27.3.
+> Its origin is top-left, like SwiftUI's `.local`. The "y-flip trap" below does not exist there, and
+> flipping y by hand would mirror every point. Taking points with `location(in:)` remains right.
+
 - **One primitive:** `mapView.convert(point, toCoordinateFrom: mapView)` with
   `point = recognizer.location(in: mapView)` (or, for hover,
   `view.convert(event.locationInWindow, from: nil)`). Every one of these is in the

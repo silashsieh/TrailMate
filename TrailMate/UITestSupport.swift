@@ -23,34 +23,39 @@ nonisolated enum UITestSupport {
     // permission dialog, which blocks automation on a clean CI user.
     static let isUITesting = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("--uitest") }
 
-    // XCUITest passes both values explicitly and keeps them stable when it
-    // terminates/relaunches the app inside one test. Hosted unit tests do not
-    // control launchEnvironment, so their process id gives them a private,
-    // deterministic domain/root for the lifetime of the test host.
-    private static let isolationToken: String = {
-        let environment = ProcessInfo.processInfo.environment
-        if let suite = environment[defaultsSuiteEnvironmentKey], !suite.isEmpty {
-            return suite
-        }
-        return "com.sh.TrailMate.Tests.\(ProcessInfo.processInfo.processIdentifier)"
-    }()
-
-    nonisolated(unsafe) static let defaults: UserDefaults = {
-        let suiteName = ProcessInfo.processInfo.environment[defaultsSuiteEnvironmentKey] ?? isolationToken
-        return UserDefaults(suiteName: suiteName)!
-    }()
-
     static let runtimePaths: AppRuntimePaths = {
         let environment = ProcessInfo.processInfo.environment
         let root: URL
         if let explicitRoot = environment[runtimeRootEnvironmentKey], !explicitRoot.isEmpty {
             root = URL(fileURLWithPath: explicitRoot, isDirectory: true)
         } else {
-            // Keep the fallback short enough for sockaddr_un.sun_path.
+            // Hosted unit tests do not control the launch environment, so the
+            // process id gives each host its own root. Short enough for
+            // sockaddr_un.sun_path.
             root = URL(fileURLWithPath: "/tmp", isDirectory: true)
-                .appendingPathComponent(isolationToken, isDirectory: true)
+                .appendingPathComponent("com.sh.TrailMate.Tests.\(ProcessInfo.processInfo.processIdentifier)",
+                                        isDirectory: true)
         }
         return AppRuntimePaths(rootDirectory: root)
+    }()
+
+    // The domain has a fixed name, because cfprefsd keeps a file open for every
+    // name it has seen. The runtime root is new for each test, so a different
+    // one recorded in the domain means an earlier test left these settings. A
+    // relaunch inside one UI test has the same root and keeps them. The app has
+    // to do this: the UI-test runner is sandboxed and cannot reach the domain.
+    nonisolated(unsafe) static let defaults: UserDefaults = {
+        let environment = ProcessInfo.processInfo.environment
+        let explicitSuite = environment[defaultsSuiteEnvironmentKey] ?? ""
+        let suite = explicitSuite.isEmpty ? "com.sh.TrailMate.Tests.Host" : explicitSuite
+        let defaults = UserDefaults(suiteName: suite)!
+        let ownerKey = "testRuntimeRoot"
+        let owner = runtimePaths.rootDirectory.path
+        if defaults.string(forKey: ownerKey) != owner {
+            defaults.removePersistentDomain(forName: suite)
+            defaults.set(owner, forKey: ownerKey)
+        }
+        return defaults
     }()
 
     // Replaces device discovery and the tunnel+daemon pair with mocks so

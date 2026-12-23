@@ -132,8 +132,8 @@ struct SimulationLoopTests {
         }
     }
 
-    // Route playback keeps MapArea from rebuilding the polyline faster than
-    // 2 Hz: consecutive display pushes are at least 500 ms apart while every
+    // Route playback keeps the position and progress readouts to 2 Hz:
+    // consecutive display pushes are at least 500 ms apart while every
     // tick still streams to the device.
     @Test func playbackDisplayPushesCapAtTwoHertzWhileEveryTickReachesTheDevice() async throws {
         try await withHarness { h in
@@ -274,6 +274,178 @@ struct SimulationLoopTests {
             #expect(pushes.allSatisfy { $0.snapshot.navigationPlaybackState == .idle })
             #expect(pushes.allSatisfy { $0.snapshot.routeDeviationMeters == 0 })
             #expect(pushes.allSatisfy { $0.snapshot.joystickIsActive })
+        }
+    }
+
+    // MARK: - Publishing what a tick changed on its own
+
+    // A route shorter than one tick's advance goes playing -> idle inside the
+    // tick, where no user action pushes a snapshot, and it stops contributing
+    // right after. The display throttle must not swallow that push: nothing
+    // later would retry it, and the controls would read "playing" for good.
+    // Asserted before finish(), because stopEngine() publishes idle by itself.
+    @Test func routeFinishingOnItsFirstTickPublishesIdleAtTheRouteEnd() async throws {
+        try await withHarness { h in
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            let route = Self.northRoute(from: origin, meters: 3)
+            await h.sim.loadRoute(coordinates: route, baseSpeed: 50, resetStart: true)
+            // Play half a tick before the next one, so the finishing tick lands
+            // inside the 100 ms window that Play's own push opened.
+            await h.advance(by: .milliseconds(50))
+            await h.sim.play(multiplier: 1)
+            await h.flushBridge()
+            #expect(h.bridge.navigationPlaybackState == .playing)
+
+            await h.advance(by: .milliseconds(50))
+            #expect(await h.sim.isPlaybackIdle)
+            await h.flushBridge()
+            #expect(h.bridge.navigationPlaybackState == .idle)
+            let dot = try #require(h.bridge.simulatedCoordinate)
+            #expect(Self.distanceMeters(dot, from: route[1]) < 0.05)
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, dot))
+            #expect(h.bridge.navigationProgress == 1)
+        }
+    }
+
+    // Play on a route with nothing to traverse is refused outright: no snapshot
+    // ever says "playing", and the dot stays where the user left it instead of
+    // jumping to the route on the next stick input.
+    @Test(arguments: [0, 1, 2]) func playOnAnUnplayableRouteStaysIdle(pointCount: Int) async throws {
+        try await withHarness { h in
+            let dot = CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654)
+            await h.sim.teleport(to: dot)
+            // Two identical points make a zero-length route.
+            let route = Array(repeating: CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5), count: pointCount)
+            await h.sim.loadRoute(coordinates: route, baseSpeed: 5, resetStart: false)
+            h.snapshots.reset()
+
+            await h.sim.play(multiplier: 1)
+            await h.advance(by: .milliseconds(500))
+            await h.flushBridge()
+
+            #expect(await h.sim.isPlaybackIdle)
+            #expect(h.bridge.navigationPlaybackState == .idle)
+            #expect(h.snapshots.pushes.allSatisfy { $0.snapshot.navigationPlaybackState == .idle })
+            let position = try #require(await h.sim.integratorPosition)
+            #expect(Self.distanceMeters(position, from: dot) < 0.001)
+        }
+    }
+
+    // The tick that moves the dot last can fall inside the display throttle.
+    // Letting go of the stick must still publish where the dot ended up, or
+    // "Route here" would start from a stale point.
+    @Test func releasingTheStickPublishesTheFinalPosition() async throws {
+        try await withHarness { h in
+            let dot = CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654)
+            await h.sim.teleport(to: dot)
+            await h.sim.startJoystick(baseSpeed: 10)
+            await h.sim.updateStickInput(x: 1, y: 0)
+            await h.advance(by: .milliseconds(350))
+            // An unrelated push between ticks re-opens the throttle window, so
+            // the 400 ms tick moves the dot without publishing it.
+            await h.sim.startRecording()
+            await h.advance(by: .milliseconds(50))
+            await h.sim.updateStickInput(x: 0, y: 0)
+
+            await h.advance(by: .milliseconds(100))
+            await h.flushBridge()
+            let position = try #require(await h.sim.integratorPosition)
+            #expect(abs(Self.eastMeters(of: position, from: dot) - 4) < 0.01)
+            let shown = try #require(h.bridge.simulatedCoordinate)
+            #expect(Self.distanceMeters(shown, from: position) < 0.001)
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, shown))
+
+            // One closing push, not a stream of them.
+            h.snapshots.reset()
+            await h.advance(by: .seconds(1))
+            #expect(h.snapshots.pushes.isEmpty)
+        }
+    }
+
+    // MARK: - Map dot
+
+    // Playback moves the dot on every second tick exactly (5 Hz). The 2 Hz
+    // display pushes land on odd ticks as well and must not add moves of their
+    // own; map moves in turn stay out of the display pushes.
+    @Test func playbackMovesTheMapDotOnEverySecondTick() async throws {
+        try await withHarness { h in
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            await h.sim.loadRoute(coordinates: Self.northRoute(from: origin, meters: 5_000), baseSpeed: 10, resetStart: true)
+            let backend = EmitRecordingBackend(clock: h.clock)
+            await h.sim.attach(backend: backend)
+            await h.sim.play(multiplier: 1)
+            await h.flushBridge()
+            backend.reset()
+            h.snapshots.reset()
+
+            let moves = await h.mapDotMoves(ticks: 40)
+
+            #expect(moves.map(\.at) == (1...20).map { Duration.milliseconds(200 * $0) })
+            for move in moves {
+                let emitted = try #require(backend.emits.first { $0.at == move.at })
+                #expect(CLLocationCoordinate2D.isSame(move.coordinate, emitted.coordinate))
+            }
+            #expect(h.snapshots.pushes.count <= 8)   // 4 s at the 2 Hz cap
+            #expect(!h.snapshots.pushes.isEmpty)
+        }
+    }
+
+    // Steering moves the dot on every tick. A 50 Hz loop separates that from the
+    // display pushes, which stay capped at 10 Hz.
+    @Test func joystickMovesTheMapDotOnEveryTickWithoutExtraDisplayPushes() async throws {
+        let timing = SimulationTiming(
+            aggregatorDeltaTime: 0.02,
+            aggregatorInterval: .milliseconds(20),
+            scrubEmitInterval: .milliseconds(20),
+            playbackSnapshotInterval: SimulationTiming.production.playbackSnapshotInterval,
+            activeSnapshotInterval: SimulationTiming.production.activeSnapshotInterval
+        )
+        try await withHarness(timing: timing) { h in
+            await h.sim.teleport(to: CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654))
+            await h.sim.startJoystick(baseSpeed: 10)
+            await h.sim.updateStickInput(x: 1, y: 0)
+            await h.flushBridge()
+            h.snapshots.reset()
+
+            let moves = await h.mapDotMoves(ticks: 50)
+
+            #expect(moves.map(\.at) == (1...50).map { Duration.milliseconds(20 * $0) })
+            #expect(h.snapshots.pushes.count == 10)
+        }
+    }
+
+    // Jumps and clears reach the dot without waiting for a tick, including the
+    // ones made while a route is playing or held under the scrubber.
+    @Test func jumpsAndClearsMoveTheMapDotAtOnce() async throws {
+        try await withHarness { h in
+            let dot = CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654)
+            await h.sim.teleport(to: dot)
+            await h.flushBridge()
+            #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, dot))
+
+            await h.sim.clearForLocationCleared()
+            await h.flushBridge()
+            #expect(h.bridge.mapCoordinate == nil)
+
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            let route = Self.northRoute(from: origin, meters: 1_000)
+            await h.sim.loadRoute(coordinates: route, baseSpeed: 10, resetStart: true)
+            await h.sim.play(multiplier: 1)
+            await h.sim.seek(toProgress: 0.5)
+            await h.flushBridge()
+            let sought = try #require(h.bridge.mapCoordinate)
+            #expect(abs(Self.northMeters(of: sought, from: origin) - 500) < 0.01)
+
+            await h.sim.beginScrub()
+            await h.sim.scrub(toProgress: 0.75)
+            await h.flushBridge()
+            let scrubbed = try #require(h.bridge.mapCoordinate)
+            #expect(abs(Self.northMeters(of: scrubbed, from: origin) - 750) < 0.01)
+            #expect(!(await h.sim.isPlaybackIdle))
+
+            await h.sim.stopPlayback()
+            await h.flushBridge()
+            #expect(h.bridge.mapCoordinate == nil)
         }
     }
 
@@ -426,6 +598,28 @@ struct SimulationLoopTests {
                 }
             }
             return true
+        }
+
+        // Bridge updates hop to the main actor in their own tasks. Everything the
+        // actor has pushed so far is queued ahead of this one.
+        func flushBridge() async {
+            await Task { @MainActor in }.value
+        }
+
+        // Runs one loop interval at a time and notes each tick on which the map
+        // dot changed, with the time since the call.
+        func mapDotMoves(ticks: Int) async -> [(at: Duration, coordinate: CLLocationCoordinate2D?)] {
+            let start = clock.now
+            var moves: [(at: Duration, coordinate: CLLocationCoordinate2D?)] = []
+            for _ in 0..<ticks {
+                let before = bridge.mapCoordinate
+                await advance(by: step)
+                await flushBridge()
+                if !CLLocationCoordinate2D.isSame(before, bridge.mapCoordinate) {
+                    moves.append((at: clock.now - start, coordinate: bridge.mapCoordinate))
+                }
+            }
+            return moves
         }
 
         // Events cross an AsyncStream to the drain task, so give it a moment.

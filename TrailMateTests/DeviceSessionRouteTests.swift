@@ -144,6 +144,36 @@ struct DeviceSessionRouteTests {
         await h.finish()
     }
 
+    // The map rebuilds a route line only when this changes, so a missed bump
+    // leaves a stale line and a spurious one redraws thousands of vertices.
+    @Test func routeVersionRisesOncePerRouteChangeAndNotOtherwise() async throws {
+        let h = try SessionWorkflowHarness()
+        let session = h.app.selectedSession
+        let base = session.routeVersion
+
+        session.routeCoordinates = [point(1, 1), point(2, 2)]
+        #expect(session.routeVersion == base + 1)
+        session.routeCoordinates.append(point(3, 3))
+        #expect(session.routeVersion == base + 2)
+        h.app.routeCoordinates = [point(4, 4), point(5, 5)]   // AppState forwards to the session
+        #expect(session.routeVersion == base + 3)
+        await session.appendDirectly(to: point(5.001, 5))
+        #expect(session.routeVersion == base + 4)
+        session.routeCoordinates = []
+        #expect(session.routeVersion == base + 5)
+
+        await h.app.loadDrawnRoute([point(25, 121), point(25.001, 121)])
+        #expect(session.routeVersion == base + 6)
+        h.app.startPlayback()
+        #expect(await h.eventually { session.simState.navigationPlaybackState == .playing })
+        h.app.stopPlayback()
+        #expect(await h.eventually { session.simState.navigationPlaybackState == .idle })
+        await session.sim.teleport(to: point(24, 120))
+        #expect(session.routeCoordinates.count == 2)
+        #expect(session.routeVersion == base + 6)
+        await h.finish()
+    }
+
     private func point(_ lat: Double, _ lon: Double) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: lat, longitude: lon)
     }

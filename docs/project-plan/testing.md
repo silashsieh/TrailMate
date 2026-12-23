@@ -1,5 +1,10 @@
 # Testing Strategy
 
+**In progress for v2.4.0 (2026-12-23):** on `feat/037-map-surface` the unit suite passes 306 tests
+and the UI target compiles. The UI suite was not run. The CPU gate is recorded in
+[v2.4.0-baseline](v2.4.0-baseline.md), and the owner's hand checks are rows M01 to M10 of the
+[manual smoke plan](../../TrailMateTests/ManualSmokeTestPlan.md).
+
 **Status (2026-10-29):** v2.3.0/build 13 is published. The release-branch PR and main push passed
 build, unit, and UI CI; the signed DMG and deployed appcast were verified. The earlier local
 integrated unit run passed 241 tests, and its isolated UI run passed 16 tests with one explicit
@@ -26,6 +31,18 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
   via accessibility, so the Mac must have a GUI session (and the terminal may need an
   Automation/Accessibility grant on first run). Unit-only:
   `-skip-testing:TrailMateUITests`; UI-only: `-only-testing:TrailMateUITests`.
+- Tests take their preference domains from a fixed set of names (`TestDefaults`, and one name each
+  for the unit-test host and the UI tests), so repeated runs reuse them. macOS's `cfprefsd` keeps a
+  file open for every domain it has seen and never lets go: a new random name per test once used up
+  its limit and stopped every app on the Mac from saving settings. Never make a domain name from a
+  UUID. If `defaults write x.y z 1` says "Could not write domain", log out or run `killall cfprefsd`.
+- The UI-test runner is sandboxed and cannot clear the app's preferences. The app does it: a test
+  host whose runtime root differs from the one recorded in the domain starts with an empty domain,
+  while a relaunch inside one test keeps its settings.
+- With `-test-iterations`, the first round is far slower than an ordinary run (many tests take
+  several seconds, up to 13) for a reason not yet found, and the 3-second waits in
+  `CommandServerSocketTests` can expire in it. Judge flakiness by the later rounds and by
+  separate ordinary runs.
 - Local app-hosted UI runs should build with a unique test-only `PRODUCT_BUNDLE_IDENTIFIER`
   override and unique DerivedData, then use the same DerivedData for `test-without-building`.
   On the first WP10 UI run, macOS wrote to the personal
@@ -64,6 +81,13 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 | `CommandProtocolTests` | AI command-layer value types: verb parsing (case, whitespace, missing/invalid args), JSON response encoding (optionals omitted), greeting line. |
 | `CommandDispatchTests` | Every AI verb's positive/failure path, per-device STATUS, CONNECT idempotency and GUI focus, A-never-moves-B, and clean recording versus noisy backend coordinates. Fake discovery, backend, connection attempter, clock, and temporary runtime avoid live services. |
 | `CommandServerSocketTests` | Real Unix-socket lifecycle and framing with a fake dispatcher: owner-only directory, greeting, fragmented/multiple/oversized lines, client close, stale node, toggle, and stop/start epochs under a private temporary root. |
+| `ClientRequestTests`, `SocketLocationTests` | The `trailmate` client's request lines read back through the app's own `Command.parse`, exact number round-trips, matching protocol version and line limit, input refused before sending, and the socket path and its overrides compared with `AppRuntimePaths.live`. |
+| `AppClientTests`, `ConnectionWaitTests` | The client against a real `CommandServer` with a fake dispatcher (verbatim replies, long lines, many clients at once, the app's timeout) and against scripted peers (wrong service, other version, silence, hang-ups before and during a reply). Also `connect --wait` and choosing the only connected device while another is in each connection state. |
+| `CommandLineToolTests` | End to end: the `trailmate` binary embedded in the test host, run as a subprocess against that server, checking stdout, stderr, and exit code for every command and failure kind, plus `--help` and `--version`. Also commands run with stdin, stdout, or stderr closed, and with nobody reading stderr. |
+| `MCPServerTests` | The MCP protocol, message by message, without an app: version negotiation and result fields for the handshake revisions and for 2026-07-28, parse errors, ids, notifications, malformed requests, and 2025-03-26 batches. |
+| `MCPToolTests` | The MCP tools against a real `CommandServer` with a fake dispatcher: descriptions, schemas, and annotations; arguments refused before connecting; the command each tool sends; choosing the only connected device; explanations of failures and which of them advise connecting; and call order, cancellation (in a batch too), and `ping` while a call is held. |
+| `MCPCommandTests` | End to end over pipes: the embedded `trailmate mcp` run as an MCP client runs it. Initialize, list tools, teleport, and check that the dispatcher received it; a session without a handshake; TrailMate opening and closing during a session; input ending early; a client that goes away; and clients that close stderr, stop reading it, or never read it. |
+| `CommandLineToolInstallerTests` | The Settings installer in temporary directories: install, replace, uninstall, an app that was moved, files and links that are not TrailMate's, the absence of an app identity in the tool's entitlements, translocation and disk images, when administrator rights are requested, and argument quoting through the real AppleScript without its privileges clause. |
 | `AppRuntimePathsTests`, `MonotonicTimeSourceTests` | Hosted-process and explicit runtime/defaults isolation, live-path compatibility without writes, and controllable monotonic time. |
 | `AppStateSessionTests`, `DeviceSessionRouteTests` | Session add/remove/selection, joystick and tuning ownership, connected-name tracking, independent routes, offline build/play/stop/save, search success/failure, coordinate copy, and disconnect/re-attach mirroring. Uses fake routing/search/backends and an isolated clipboard writer. |
 | `DeviceDiscoveryServiceTests`, `TunnelBrokerMapTests` | USB/Wi-Fi/malformed/missing discovery rows; fake UDID maps, usbmux preference/fallback, endpoint changes, errors, and controllable timeout. No real lister or localhost tunneld. |
@@ -72,7 +96,13 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
 | `RecordingCaptureTests`, `RecordingsLibraryTests`, `RecordingLifecycleTests` | Per-session clean-point capture and monotonic timestamps, temporary-root GPX/index lifecycle, two-device isolation, selected-only visibility, explicit Stop persistence, and quit/removal discard. |
-| `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. |
+| `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
+| `SimulationStateBridgeTests` | Applying the same snapshot twice notifies nobody; moving the map dot wakes only readers of `mapCoordinate`. |
+| `NavigationEngineDegenerateRouteTests` | Empty, one-point and zero-length routes load safely and never play. |
+| `MapCameraTests`, `MapCoordinatorTests` | Follow, on a real map in a window nobody sees: it survives resizing, insets and movement; ends on pan, zoom, rotation and pitch; drift band, glides that land or miss, overlapping moves, session switches, and the region saved for the next launch. |
+| `MapContentRendererTests` | The map's content is updated by difference: nothing is rebuilt for an equal scene, a new `routeVersion` replaces one line, selection restyles in place, later stops are relabelled. |
+| `MapAreaLayoutTests` | The real `MapArea` with the joystick armed, at two window heights: every probed point takes input except on the stick (#87), and MapKit's controls stay clear of it (#57). |
+| `MapAreaInteractionTests` | The real `MapArea` with synthetic events: a position tick updates no scene, long-press, right-click menu, Follow button, steering keys, drawing and Esc. No test pans the map, because MapKit stops moving it in a window out of sight. |
 | `MenuBarStatusFormatterTests`, `ActivationPolicyDecisionTests` | Pure menu status and Dock/menu-bar reachability decisions across session, activity, and preference combinations. |
 | `TunnelBrokerReclaimTests` | Stale-tunneld reclaim loop (epic 031) via an injected probe/shutdown: skips when nothing's listening, reclaims then confirms the port frees, and reports failure when a tunneld won't die. No networking. |
 | `CoverageRouteBuilderTests` | Sweeping-mode serpentine geometry (epic 030): alternating lane order, a square centered on the selected point with side exactly `2 × radius`, containment plus a first point on the west edge, 70 m lane spacing against a CoreLocation reference, byte-identical output for identical inputs, the narrow-square single-lane case, invalid-input and point-cap failures, and `length ÷ speed` estimates. Distances are checked with `CLLocation.distance`, not the builder's own projection, so the suite is an independent oracle. Also covers `WanderMode(persisted:)`'s fallback to Random. Pure, nonisolated helper — no router, no map. |
@@ -123,8 +153,14 @@ Coverage:
   the isolated fixture did reach the indexed drop handler and persist the reordered routes, but
   the complete drag matrix and MenuBarExtra interaction remain in the manual plan.
 
-Every UI test launches with its own `UserDefaults` suite and temporary runtime root, then removes
-those fixtures after the app terminates. Hosted unit tests use a separate process-level domain/root
+- **Joystick and the map beside it.** A real mouse drag on the stick moves the dot until release, and
+  the strip beside the stick takes drags and right-clicks (#87). Hosted unit tests cannot do this:
+  events handed to a window never reach the stick's SwiftUI gesture. In UI tests, drag with
+  `click(forDuration:thenDragTo:…)`; `press(forDuration:thenDragTo:…)` compiles on macOS and moves
+  nothing.
+
+Every UI test starts with an empty `UserDefaults` domain and its own temporary runtime root, which it
+removes after the app terminates. Hosted unit tests use a separate process-level domain/root
 and explicit temporary roots for AppState fixtures. Sparkle's test controller does not construct
 the live updater, read its app-domain preferences, or contact the feed. The UI app still needs the
 test-only bundle ID override above to isolate AppKit's own preference writes. Tests must not run
@@ -157,6 +193,22 @@ beside a personal TrailMate instance.
 
 Query gotcha for future tests: SwiftUI exposes sidebar headers/buttons as accessibility
 *labels* but Form/row `Text`s as *values* — match the latter with a `value ==` predicate.
+
+## CPU gate (map work)
+
+CPU is measured in the real app, because a hidden or covered window makes MapKit pause and reads a
+false 0%. The figures and limits for v2.4.0 are in [v2.4.0-baseline](v2.4.0-baseline.md). To repeat:
+
+1. Export both commits with `git archive` and build each with `-configuration Release`,
+   `SWIFT_ACTIVE_COMPILATION_CONDITIONS='DEBUG $(inherited)'`, its own bundle ID and its own
+   DerivedData. The added condition compiles in the hooks above and leaves the optimizer on.
+2. Launch with `--uitest --uitest-mock-connection` and the two `TRAILMATE_TEST_…` variables, never
+   without them: only they keep the copy away from the real preferences, Application Support and
+   daemons. Without the mock flag, Connect also runs `pkill -f tm_daemon.py`.
+3. Drive it through the isolated `ai.sock`. Follow and the stick have no socket command. The 2026
+   run added a small hook for them to both scratch copies.
+4. Sample once a second, log whether the window is visible and active, and discard samples where it
+   is not. Alternate the builds.
 
 ## Coverage status and release gates
 

@@ -2,9 +2,9 @@
 type: epic
 id: 037
 title: Map-surface re-architecture — MKMapView + frequency-partitioned data flow (idle CPU)
-status: open
+status: in-progress
 milestone: v2.4.0
-issue:
+issue: 87
 opened: 2026-06-24
 shipped:
 tags: [performance, ui, map, architecture]
@@ -27,6 +27,11 @@ tags: [performance, ui, map, architecture]
 > Build plan + agent work packages: [[../v2.4.0-design|v2.4.0-design]].
 
 ## Why
+
+> **Read with care.** This section and *Design* were written in June and July 2026. Cause 1 below
+> blames the camera binding, and that was wrong: a SwiftUI `Map` idles at 9% with or without it, as
+> soon as it holds one annotation. The design that was built is in
+> [[../v2.4.0-design|v2.4.0-design]], with all four corrections.
 
 With the app idle and visible (disconnected, no playback, untouched), TrailMate burns ~12% CPU;
 during route playback Activity Monitor reads **15–30%**. Three causes, one root:
@@ -70,7 +75,7 @@ annotation mutation fed directly from the telemetry stream. Small, explicitly is
 readouts (playback progress, recording count) keep updating at a throttled, equality-guarded
 rate — "zero SwiftUI updates during playback" would be both unnecessary and false.
 
-## Design
+## Design (July 2026, not built this way)
 
 Two planes replace today's single `@Observable` snapshot channel:
 
@@ -100,8 +105,8 @@ coordinator `MapSurfaceController` (MainActor) owns:
 - **GestureBridge** — right-click / long-press context menu and the freehand draw-route
   gesture (zoom-only while drawing). Per the gesture spike: all points are **captured in
   AppKit recognizers** (`location(in:)` — no coordinate-space flip needed), never in SwiftUI
-  gestures (SwiftUI `.local` is top-left origin while macOS `MKMapView` is bottom-left; a
-  SwiftUI-sourced point fed to `convert(_:toCoordinateFrom:)` must be y-flipped). Stroke
+  gestures. (This text used to say that `MKMapView` has a bottom-left origin. It is flipped, so
+  its origin is top-left like SwiftUI's.) Stroke
   *rendering* may stay an overlay. The hover tracker is dropped — it existed only because
   SwiftUI `.contextMenu` hides the click point; `NSClickGestureRecognizer` hands it over
   directly.
@@ -119,47 +124,56 @@ coordinator `MapSurfaceController` (MainActor) owns:
 
 ## Stories
 
-- [ ] **Depends on [[041-telemetry-plane]]** (the `TelemetryFrame` stream, change-guarded
-      bridge, and `routeVersion`) — additive substrate, built in parallel, integrated here.
-- [x] **Gesture-parity spike first:** prototype freehand draw + long-press + context menu +
-      pan/zoom coexisting on a bare `MKMapView` before porting overlays (the riskiest part).
-      *Done 2026-07-10, verdict green **at API/compile level; provisional until the owner's
-      hand-test** — branch `feat/037-gesture-spike` (never merged); findings + hand-test script
-      in `docs/project-plan/spikes/037-gesture-spike-findings.md`; arbitration recorded under
-      Decisions below. Review addenda folded into integration: draw mode must also disable
-      long-press/right-click and rotate/pitch (today's parity), Control-click must reach the
-      context menu, and the stroke must keep its mouse-down origin past NSPan hysteresis.*
-- [ ] Wrap `MKMapView` in `MapSurface` (`NSViewRepresentable`) with `MapSurfaceController`
-      (OverlayStore / AnnotationStore / CameraDirector / GestureBridge), driving the camera
-      imperatively — no SwiftUI two-way camera binding.
-- [ ] Re-implement map content on `MKMapView`: per-session dot annotations updated **in place**
-      from the telemetry stream; route `MKPolyline` overlays diffed by `(sessionID,
-      routeVersion)` (selected vs others); hand-drawn stroke; start/stop/end/destination markers.
-- [ ] Re-implement camera behaviors: persisted region, follow mode + follow-span with a
-      **coalesced camera cadence** — steady-state follow applies unanimated (or dead-band /
-      rate-limited) moves decoupled from the dot's 10 Hz; animation reserved for discrete
-      engage/focus commands; follow-disengage on user gesture via `regionWillChange` + an
-      origin token — plus focus-on-saved-item.
-- [ ] Re-implement interactions: draw-route gesture (zoom-only while drawing), right-click /
-      long-press context menu, hover→coordinate conversion.
-- [ ] Swap `MapArea`'s `Map` for `MapSurface`; delete the `position:` binding, both
-      `.onMapCameraChange` handlers, and the `.onChange(of: simulatedCoordinate)` follow hack.
-- [ ] Raise playback telemetry to 10 Hz (the 2 Hz throttle existed only to protect SwiftUI
-      `Map`); keep the structural bridge edge-triggered.
-- [ ] Verify idle + playback CPU with the **window visible** (the only valid measurement — an
-      occluded/background-launched window pauses MapKit rendering and reads a false ~0%),
-      against the pre-migration Instruments baselines (idle no-route, idle with route, playback
-      follow-off, playback follow-on, joystick).
+- [x] **Depends on [[041-telemetry-plane]]:** the map's own position feed and `routeVersion`.
+- [x] **Gesture spike.** Findings in
+      [037-gesture-spike-findings](../spikes/037-gesture-spike-findings.md).
+- [x] Wrap `MKMapView` in `MapSurface`, with `MapCoordinator`, `MapCamera` and
+      `MapContentRenderer`. No SwiftUI camera binding.
+- [x] Draw the content: one dot per session, moved in place; routes compared by `routeVersion`;
+      stroke; start, stop, end and destination markers.
+- [x] Camera: saved region, Follow with drift and glide, focus on a saved item.
+- [x] Interactions: draw, right-click and Control-click menu, long-press.
+- [x] Swap `MapArea`'s `Map` for `MapSurface`. The camera binding, both camera-change handlers,
+      `followSpan` and the hover tracker are gone.
+- [x] Remove the dead strip beside the joystick
+      ([#87](https://github.com/silashsieh/TrailMate/issues/87)).
+- [x] Choose the dot's rate by measurement: 5 Hz (see Decisions).
+- [x] Measure CPU in the real app with the window visible, against v2.3.1:
+      [[../v2.4.0-baseline|v2.4.0-baseline]].
+- [ ] Owner's hand checks: rows M01 to M10 of the
+      [manual smoke plan](../../../TrailMateTests/ManualSmokeTestPlan.md). All automated input was
+      synthetic.
+- [ ] Run the UI suite. It compiles, but was not run because it takes over the mouse.
 
 ## Open questions
 
-- Does any residual idle cost remain from annotations (the 705203 "vibrating annotation")?
-  Measure with the dot present vs absent.
-- Is `.realistic` elevation worth its render cost once rendering is event-driven, or should
-  `elevationStyle: .flat` become the default (or a Settings toggle)?
+- Playback misses its limit by 0.7 points and Follow by 0.1. Ship v2.4.0 as it is, or first reduce
+  the sidebar's share (see Bugs / follow-ups)?
+- Is 12% drift right for Follow? To be judged by eye (row M02).
+- Only macOS 27.3 was tested. The app supports 26.4 and later.
+- VoiceOver on the markers and the context menu is untested.
 
 ## Decisions made along the way
 
+- **Rebuilt instead of merging PR #69 (December 2026).**
+  [#69](https://github.com/silashsieh/TrailMate/pull/69) is closed and stays closed. To end Follow
+  it counted its own camera moves and watched for user input, which took five fixes and still
+  failed: resizing the window, a click with a little jitter, or fingers resting on the trackpad
+  ended Follow. It relied on private MapKit class names, sent a stream of which the map used one
+  field in five, and wrote the saved region to the real preferences even in tests. The parts that
+  held up were reused. Design and full list: [[../v2.4.0-design|v2.4.0-design]].
+- **Follow drifts and glides (owner decision, 2026-12-22).** The dot moves up to 12% of the smaller
+  visible side away from the centre, then the map glides back. It is not pinned to the centre.
+  Recentring on every update is what made Follow cost 25% in v2.3.1.
+- **Follow is on exactly as long as the camera is still where Follow put it.** Nothing asks which
+  gesture moved the map, so a new way of moving it needs no new code.
+- **#87 ships fixed in v2.4.0 (owner decision, 2026-12-22)**, not in a separate 2.3.2.
+- **The dot runs at 5 Hz during playback (2026-12-23).** 10 Hz cost 2.0 points more in the
+  release gate, and the rule was to ship it at 1 point or less. The joystick runs at 10 Hz.
+- **A floating control never shrinks the map.** It reserves safe area with
+  `additionalSafeAreaInsets`. The joystick's inset had left a strip 168 pt high that took no input
+  (#87).
+- *Superseded by the entries above; kept as history from here on.*
 - **Re-scheduled to v2.4.0 (2026-08-18, owner's call).** Planned as v2.2.0 and fully built +
   validated on `feat/037-integration` in July 2026, but PR
   [#69](https://github.com/silashsieh/TrailMate/pull/69) closed unmerged (branch deleted;
@@ -208,15 +222,31 @@ coordinator `MapSurfaceController` (MainActor) owns:
 
 ## Bugs / follow-ups found while building
 
+- **The rest of playback's cost is in the sidebar and the other SwiftUI readouts, not the map.**
+  About 4.4 of 5.9 points fall into the bursts that show a new position and progress, against 0.4
+  for the map. The sidebar `List` walks its rows whenever the progress changes. v2.3.1 has the same
+  code. Going below 5% needs its own epic.
+- Fixed on the way, live in v2.3.1: a route that ended within its first tick left the controls on
+  "playing".
+- Fixed on the way: a steering key released during a long-press left the dot walking, and Esc
+  during a stroke did nothing. AppKit's recognizers held the keys back.
+- Fixed on the way: the right-click menu was in English whatever the app's language. A hosting menu
+  starts with an empty locale and has to be given one.
+- Repeated test runs exhausted the Mac's preferences daemon. Fixed; see [[../testing|testing]].
+
 ## Acceptance criteria
 
-- [ ] Idle + visible + route loaded: ~1% CPU (down from ~12%), comparable to Apple Maps.
-- [ ] Route playback + visible: low single digits; Follow on vs off is no longer a distinct
-      cost tier (down from 15–30%).
-- [ ] Dot moves at 10 Hz during playback (smoother than today's 2 Hz).
-- [ ] A coordinate-only tick re-evaluates no map content (no `MapSurface` update pass, no
-      overlay reconciliation — verify with signposts); sidebar readouts stay throttled and
-      equality-guarded.
-- [ ] All current map features behave identically: dot, routes, markers, draw, context menu,
-      follow/recenter/focus, region persistence.
-- [ ] No `AttributeGraph: cycle detected` output at idle.
+- [x] Idle + visible + route loaded: ~1% CPU. *0.4%, against 9.1% in v2.3.1.*
+- [ ] Route playback + visible: low single digits, and Follow no longer a distinct cost tier. *5.7%
+      against a limit of 5%, and 2.1 points for Follow against a limit of 2. In v2.3.1: 14.5% and
+      25.0%. Not met by the limits set for the gate.*
+- [x] The dot moves faster than v2.3.1's 2 Hz during playback. *5.0 moves a second. The original
+      target of 10 Hz was measured and not shipped.*
+- [x] A position tick re-evaluates no map content. *No `scene-apply` signpost during playback,
+      joystick or Follow in the real app, and a test on the real `MapArea`.*
+- [ ] All map features behave as before, except Follow, which changed on purpose. *Tested with
+      synthetic input. Waits for the hand checks.*
+- [x] No `AttributeGraph: cycle detected`. *None in the system log at idle, in playback, with
+      Follow or with the joystick.*
+- [x] The map takes input everywhere except on the joystick circle (#87). *`MapAreaLayoutTests` on
+      the real `MapArea`, at two window heights.*

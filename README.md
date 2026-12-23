@@ -2,6 +2,8 @@
 
 > *A native macOS companion for simulating real-time GPS location on iOS devices.*
 
+![Teleporting a simulated location, playing a route, and steering with the joystick](docs/images/demo.gif)
+
 -----
 
 ## Project Description
@@ -13,6 +15,10 @@ TrailMate offers three ways to control the device's location, all available at t
 - **Teleport** — right-click (or long-press) anywhere on the map → Teleport to instantly set the device's location.
 - **Route** — enter From/To, calculate a walking/cycling/driving route, and play it back at configurable speed.
 - **Joystick** — drive the device's location in real time with a game controller or on-screen virtual stick.
+
+| Playing a route, with a second iPhone in red | Steering with the joystick |
+|---|---|
+| ![A route across Taipei at 53 percent, with the playback controls in the sidebar](docs/images/route.png) | ![The on-screen joystick pushed right, moving the blue dot along a street near Taipei 101](docs/images/joystick.png) |
 
 These coexist rather than being mutually exclusive: teleport to a starting point, play a route, then grab the joystick to deviate from it — no mode switch required.
 
@@ -27,6 +33,19 @@ The interface is available in English and Traditional Chinese (繁體中文); it
 ## Quick Start
 
 See [docs/quick-start.md](docs/quick-start.md) for the install-the-DMG path and the build-from-source path, plus iPhone pairing and common first-run issues.
+
+-----
+
+## Use TrailMate from Claude and other AI tools
+
+AI assistants and scripts can move the iPhone for you: "teleport my iPhone to Taipei 101", "walk this route".
+
+1. In TrailMate, open **Settings → AI Control**, turn on **Enable AI control**, and click **Install** next to **Command-line tool**.
+2. Register TrailMate with your AI app:
+   - **Claude Desktop** — in TrailMate's **AI Control** settings, click **Copy** next to **MCP server**. In Claude Desktop, open **Settings → Developer → Edit Config**, paste the text into the file (if it already lists other servers, add only the `trailmate` entry), then quit and reopen Claude Desktop.
+   - **Claude Code** — run `claude mcp add --scope user trailmate -- /usr/local/bin/trailmate mcp`
+
+TrailMate has to be open, and the first connection still asks you for an administrator password on the Mac. The same `trailmate` command works in Terminal and scripts. See [docs/command-line.md](docs/command-line.md) for every command and tool.
 
 -----
 

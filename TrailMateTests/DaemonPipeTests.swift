@@ -90,7 +90,9 @@ struct DaemonPipeTests {
     @Test func tunnelDownAndProcessExitAreNormalLossEvents() async throws {
         for (script, expected) in [
             ("printf 'READY\\nTUNNEL_DOWN\\n'; exec sleep 10", "Tunnel down"),
-            ("printf 'READY\\n'; exit 7", "disconnect")
+            // The pause lets READY be read first: an exit that overtakes it
+            // on a busy machine is a failed start, not a lost connection.
+            ("printf 'READY\\n'; sleep 0.2; exit 7", "disconnect")
         ] {
             let bridge = fakeBridge(script: script)
             try await bridge.start(rsdAddress: "unused", rsdPort: "unused")

@@ -125,6 +125,9 @@ struct CommandDispatchTests {
         let (first, second, _, _) = await bindPair(app)
         app.selectedSessionID = second.id
         #expect((await app.dispatch(.play(udid: a))).code == "no_route")
+        // Two equal points: loaded, but the engine would refuse to play it.
+        #expect((await app.dispatch(.route(udid: a, coordinates: [route[0], route[0]]))).ok)
+        #expect((await app.dispatch(.play(udid: a))).code == "no_route")
         #expect((await app.dispatch(.route(udid: a, coordinates: route))).ok)
         #expect((await app.dispatch(.play(udid: a))).ok)
         #expect(await eventually { first.simState.navigationPlaybackState == .playing })

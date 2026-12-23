@@ -14,13 +14,29 @@ TrailMate/
 │   ├── TrailMateApp.swift             # @main entry point; Window + Settings + MenuBarExtra scenes, AppDelegate
 │   ├── AppState.swift                 # device MANAGER (@Observable): owns N DeviceSessions + selected one, app-global tuning/libraries, AI dispatch
 │   ├── DeviceSession.swift            # per-device unit: connection lifecycle, its SimulationActor + bridge + DaemonBridge, route/playback state
-│   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + shared N-up map
+│   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + MapArea
+│   ├── MapArea.swift                  # the map with its joystick, keys and draw mode; builds the MapScene
+│   ├── MapControlsOverlay.swift       # chips above the map: status, Record, Follow, Draw, destination bar
+│   ├── DestinationMenu.swift          # right-click menu items (also: DestinationActionBar, RecordButton)
+│   ├── MapScene.swift                 # value types: what the map draws, and each session's position
+│   ├── MapSurface.swift               # NSViewRepresentable around the MKMapView
+│   ├── MapHostView.swift              # sizes the map and hands SwiftUI's safe area on to MapKit
+│   ├── ContextMenuMapView.swift       # MKMapView subclass: menu(for:), leaves the keyboard to SwiftUI
+│   ├── MapCoordinator.swift           # map delegate, position feed, long-press and draw recognizers
+│   ├── MapCamera.swift                # the only code that moves the camera; Follow (with CameraPose)
+│   ├── MapContentRenderer.swift       # routes, stroke, markers and dots, updated by difference
+│   ├── MapCameraPersistence.swift     # saved map region
+│   ├── MapPerf.swift                  # signposts for Instruments
 │   ├── DaemonBridge.swift             # Process wrapper, stdin/stdout IPC with one daemon (event-driven stdout reader)
 │   ├── DeviceDiscoveryService.swift   # USB/Wi-Fi device enumeration via tm_list_devices.py
 │   ├── CommandProtocol.swift          # AI command layer: verb parser + JSON response envelope (pure value types)
 │   ├── CommandServer.swift            # AF_UNIX command socket (off by default; inverse of DaemonBridge)
 │   ├── SocketPath.swift               # ai.sock path + permission/length guards
 │   ├── AISettingsSection.swift        # Settings "AI control" toggle subview
+│   ├── CommandLineToolSettings.swift  # Settings rows: install the trailmate command, MCP registration entry
+│   ├── CommandLineToolInstaller.swift # /usr/local/bin/trailmate symlink: status, install, uninstall
+│   ├── ScriptProcess.swift            # runs a short sh script as the user or the administrator
+│   ├── MCPRegistration.swift          # MCP client configuration entry
 │   ├── UpdaterController.swift        # Sparkle lifecycle + observable update preferences
 │   ├── CheckForUpdatesView.swift      # application-menu update command
 │   ├── MenuBarStatusView.swift        # MenuBarExtra content: live status + quick actions
@@ -46,6 +62,9 @@ TrailMate/
 │   ├── WanderPresetPersistence.swift  # wander sheet radius/duration recall
 │   ├── WanderRouteBuilder.swift       # chained MKDirections hops for Wander nearby
 │   └── Assets.xcassets                # (also: LanguagePreference, MockSimulationBackend, UITestSupport)
+│
+├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
+├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
 │
 ├── TrailMate.xcodeproj                # Xcode project (hand-managed, no XcodeGen)
 ├── TrailMate.entitlements
@@ -105,6 +124,7 @@ The appcast points at GitHub Release assets, so Pages contains no executables.
 │  SwiftUI Views                                           │  Presentation
 │  (ContentView: Sidebar, MapArea, PlaybackProgress,       │
 │   VirtualJoystickView, log sheet, SettingsView)          │
+│  MapArea → MapSurface → MapCoordinator → MKMapView       │
 ├──────────────────────────────────────────────────────────┤
 │  AppState — the device MANAGER (@MainActor @Observable)  │  Coordinator
 │  Owns N DeviceSessions + the selected one, app-global    │  (MainActor)
@@ -121,12 +141,13 @@ The appcast points at GitHub Release assets, so Pages contains no executables.
 │  One per session. Snapshot fields views observe:         │  (MainActor)
 │  simulatedCoordinate, nav playback state/progress,       │
 │  joystick active flag, route deviation, recording state. │
+│  mapCoordinate is for the map only, never for a view.    │
 │  Populated by its session's SimulationActor snapshot push.│
 ├──────────────────────────────────────────────────────────┤
 │  SimulationActor                                         │  Simulation core
 │  • Owns the engines as nonisolated stored properties.    │  (off MainActor)
 │  • 10 Hz aggregator loop, 1 Hz idle jitter, 5 Hz         │
-│    deviation check, throttled UI snapshot push.          │
+│    deviation check, throttled UI snapshot push, map dot. │
 │  • Holds the active SimulationBackend; calls             │
 │    setLocationQuiet synchronously on the hot path.       │
 │  • Owns each session's live RecordingCapture and the     │
@@ -197,7 +218,30 @@ Each actor also owns one `RecordingCapture`. It appends clean positions at the e
 
 Daemon stdin writes go through a serialized, failure-aware path with SIGPIPE protection. EPIPE, EOF, process exit, and `TUNNEL_DOWN` converge on one idempotent loss event for the owning session, so a broken pipe cannot terminate TrailMate or detach another device. The fake-pipe tests exercise those cases without starting Python or contacting tunneld.
 
-The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz so joystick steering does not rebuild MapKit faster than the loop cadence. The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
+The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz, because each one re-evaluates the SwiftUI views that show the position or the progress. A playback state that changed inside a tick, and the last position when motion stops, are published without the throttle. The map dot has its own path (see [Map surface](#map-surface)). The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
+
+## Map surface
+
+The map is an `MKMapView` that SwiftUI updates only when something the user can edit has changed (epics 037 and 041). Two paths lead to it:
+
+- **Structure.** `MapArea.body` builds a `MapScene` with the routes, markers and stroke. `updateNSView` hands it to `MapCoordinator`, and `MapContentRenderer` changes only what differs. Routes are compared by `DeviceSession.routeVersion`, never by coordinates.
+- **Position.** `SimulationActor` moves `SimulationStateBridge.mapCoordinate` on every second playback tick (5 Hz), on every joystick tick (10 Hz), and at once for teleport, stop, clear, scrub and seek. One task in `MapCoordinator` observes it for all sessions and assigns the annotation's `coordinate`. No SwiftUI view is evaluated.
+
+**Rules.** They keep an idle map at 0.4% CPU and a moving dot cheap.
+
+1. A position tick evaluates no `MapArea` body and touches no overlay. The body must not read `simulatedCoordinate`, `mapCoordinate`, `navigationProgress` or `recordingPointCount`. Reading them in an event handler is fine. Views that show them live in `MapControlsOverlay` or the sidebar.
+2. `MapCamera` is the only code that moves the camera.
+3. `MapArea.isFollowing` is the only Follow state the UI sees.
+4. **Never make room for a floating control by shrinking the map or its hit area. Reserve it with `additionalSafeAreaInsets`.** `MapHostView` gives the map its whole bounds and passes on the part of SwiftUI's safe area that AppKit does not already reserve. That moves only MapKit's controls and its centre. The joystick used to leave a strip across the whole width that took no input (#87).
+5. The simulation actor does not know that a map exists.
+
+**Follow** is on exactly as long as the camera is still where Follow put it. `MapCamera` remembers the pose (centre, scale, heading, pitch) after each of its own moves and compares it when MapKit reports a change, so it never has to ask which gesture moved the map. The dot may drift 12% of the smaller visible side before the map glides back in 0.3 s. During a glide the dot is not tracked, and it is checked again on landing. Reports from before the latest move of our own are dropped by a counter. The saved region is held the same way, and refitted at every size until the user moves the map.
+
+**Input.** The long-press and draw recognizers sit on the map and take points with `location(in: map)`. `MKMapView` is flipped, so its origin is top-left and y is never flipped by hand. Right-click and Control-click arrive through `menu(for:)`, which returns an `NSHostingMenu` of the SwiftUI `DestinationMenu`. The map refuses first responder and the recognizers do not delay events, so steering keys and Esc always reach SwiftUI.
+
+**Lifetime.** Closing the window stops the position task. The simulation keeps running, and a reopened window starts with the saved region, the current dots and Follow off. MapKit does not animate in a hidden or covered window, so camera moves there are immediate.
+
+**Measuring.** The `MapPerf` signposts (`dot-move`, `scene-apply`, `camera-glide`) show in Instruments what a tick costs. A tick must never show `scene-apply`. Results: [v2.4.0-baseline](../project-plan/v2.4.0-baseline.md).
 
 ## Daemon Protocol
 
@@ -248,7 +292,28 @@ PLAY <udid> | PAUSE <udid> | STOP <udid> | SEEK <udid> <0…1> | CLEAR <udid>
 {"ok":false,"code":"not_connected","error":"device … is not connected"}
 ```
 
-`ok` means *accepted*, not completed (most moves are fire-and-forget; read `STATUS` for realized state). Device-scoped verbs carry the target UDID; dispatch resolves the connected session by `connectedUDID` and **never** reads the GUI's `selectedSessionID`, so a command for device A can never reach device B. A greeting line on connect advertises the protocol version. Adding a verb means updating `CommandProtocol.swift`, `AppState.dispatch(_:)`, and this section together (see CLAUDE.md); the planned `trailmate` CLI is not yet built (see [features.md](features.md#deferred--dropped)), but will need the same treatment once it ships.
+`ok` means *accepted*, not completed (most moves are fire-and-forget; read `STATUS` for realized state). Device-scoped verbs carry the target UDID; dispatch resolves the connected session by `connectedUDID` and **never** reads the GUI's `selectedSessionID`, so a command for device A can never reach device B. A greeting line on connect advertises the protocol version. Adding a verb means updating `CommandProtocol.swift`, `AppState.dispatch(_:)`, and this section together (see CLAUDE.md), and then the client below.
+
+**Clients.** `trailmate` is the first-party client. Its Xcode target and Swift module are named `TrailMateCLI`, because `trailmate` and the app's `TrailMate` would share build folders on a case-insensitive volume; only the product is named `trailmate`. The app target copies it to `Contents/Helpers/` and signs it on copy. Two folders make up the tool:
+
+- `TrailMateClient/` implements the sending side of the protocol. `ClientRequest` validates and renders a line, `AppClient.perform(_:)` opens a connection, checks the greeting, sends the line, and returns a `ClientReply`, and `ExitStatus` classifies the outcome. It shares no source with the app: `ClientRequestTests` holds it to the app's own `Command.parse`, protocol version, and line limit.
+- `TrailMateCLI/` holds the swift-argument-parser commands on top. The app target does not link that package.
+
+`AppClient` uses one connection per request, so it has no session to restore when the app restarts. It waits 20 s for a reply, longer than the server's own 15 s dispatch timeout, so the app's `timeout` answer reaches the caller.
+
+**MCP server.** `trailmate mcp` is a second front end on the same client: hand-written JSON-RPC 2.0 over stdin and stdout, one message per line, without an MCP SDK.
+
+- `MCPServer` (in `TrailMateClient/`) handles one line at a time and has no I/O of its own; `MCPCommand` (in `TrailMateCLI/`) connects it to stdin and stdout. Only tool calls open the command socket.
+- It serves both eras of MCP. A request whose `_meta` names a protocol version follows revision 2026-07-28: no handshake, `server/discover`, and result fields such as `resultType`. Any other request follows the `initialize` handshake revisions, 2024-11-05 to 2025-11-25. The choice is made per request.
+- Tool calls run on one serial queue, so commands sent together reach the app in order. Everything else, such as `ping` or a cancellation, is handled at once. A call cancelled while queued is never sent. The calls of a 2025-03-26 batch follow the same rules; only their replies wait for each other.
+- `MCPTool+Catalog.swift` lists the tools: description, argument schema, annotations, and the `ClientRequest` each one sends. `MCPArguments` refuses unknown argument names, because ignoring a misspelt `device` could move the wrong iPhone.
+- A malformed message or unknown tool is a JSON-RPC error. Anything the model can act on, including TrailMate being closed, is a tool result with `isError`, worded by `MCPToolError` for the tool that was called. Only a tool that needs a connection advises the model to connect; `disconnect`, `pause`, `stop`, and `clear` do not.
+
+**Choosing the device.** When no device is named, `DeviceChoice` sends `STATUS` first and accepts only a single device in use. One that is `connecting` or `reconnecting` counts as in use, so a moment's lost connection cannot redirect a command to the other iPhone. If `STATUS` fails, the client reports that the command was not sent.
+
+**Standard streams.** `StandardStreams.prepare()` runs before anything else. It opens `/dev/null` on any of descriptors 0 to 2 that was closed at launch, because the socket would otherwise get that number and printed text would reach the app as commands. It also ignores `SIGPIPE`. Writing to stderr can fail but never ends the tool, and in the MCP server it never waits either: a message for which there is no room is dropped.
+
+The client finds the socket at the same Application Support path as `AppRuntimePaths.live`. `--socket` or `TRAILMATE_SOCKET` overrides it, which is how tests stay away from the live socket. An empty `--socket` is a usage error rather than a fallback to that path.
 
 ## Coordinate Math
 

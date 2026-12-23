@@ -76,7 +76,7 @@ enum TransportMode: String, CaseIterable {
 }
 
 // A one-shot request for the map to pan/zoom so a selected library item is
-// framed (#53). MapArea observes `AppState.mapFocus` and applies `region`; a
+// framed (#53). MapArea hands `AppState.mapFocus` to the map, which shows `region`; a
 // fresh `id` per request means re-selecting the same item pans again. The
 // region is computed in AppState (it owns the coordinates) so MapArea just
 // applies it — keeping camera-math in one place.
@@ -680,6 +680,9 @@ final class AppState {
             return resolvingConnected(udid) { session in
                 guard !session.routeCoordinates.isEmpty else {
                     return CommandResponse.failure(code: "no_route", message: "no route loaded to play")
+                }
+                guard session.canPlayRoute else {
+                    return CommandResponse.failure(code: "no_route", message: "the loaded route has no length to play")
                 }
                 session.startPlayback()
                 return CommandResponse.success()

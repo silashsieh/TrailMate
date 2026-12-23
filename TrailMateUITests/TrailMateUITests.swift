@@ -12,7 +12,6 @@ import XCTest
 // expose *values* — hence the value predicates.
 final class TrailMateUITests: XCTestCase {
     private var app: XCUIApplication!
-    private var isolatedDefaultsSuiteName: String!
     private var isolatedRuntimeRoot: URL!
 
     @MainActor
@@ -20,17 +19,16 @@ final class TrailMateUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         let isolationID = UUID().uuidString
-        isolatedDefaultsSuiteName = "com.sh.TrailMate.UITests.\(isolationID)"
         isolatedRuntimeRoot = URL(fileURLWithPath: "/tmp", isDirectory: true)
             .appendingPathComponent("TrailMate-UITests-\(isolationID)", isDirectory: true)
-        UserDefaults(suiteName: isolatedDefaultsSuiteName)?
-            .removePersistentDomain(forName: isolatedDefaultsSuiteName)
         try? FileManager.default.removeItem(at: isolatedRuntimeRoot)
         // Base flag for every UI test: suppresses the real device lister so no
         // Local Network permission dialog appears on a clean CI user. Tests
         // append the specific --uitest-* hooks they need before launching.
         app.launchArguments = ["--uitest"]
-        app.launchEnvironment["TRAILMATE_TEST_DEFAULTS_SUITE"] = isolatedDefaultsSuiteName
+        // One name for all tests. The app empties the domain when it sees a new
+        // runtime root (see UITestSupport.defaults).
+        app.launchEnvironment["TRAILMATE_TEST_DEFAULTS_SUITE"] = "com.sh.TrailMate.UITests"
         app.launchEnvironment["TRAILMATE_TEST_RUNTIME_ROOT"] = isolatedRuntimeRoot.path
     }
 
@@ -38,10 +36,7 @@ final class TrailMateUITests: XCTestCase {
     override func tearDownWithError() throws {
         app.terminate()
         app = nil
-        UserDefaults(suiteName: isolatedDefaultsSuiteName)?
-            .removePersistentDomain(forName: isolatedDefaultsSuiteName)
         try? FileManager.default.removeItem(at: isolatedRuntimeRoot)
-        isolatedDefaultsSuiteName = nil
         isolatedRuntimeRoot = nil
     }
 
@@ -466,6 +461,65 @@ final class TrailMateUITests: XCTestCase {
             includingPropertiesForKeys: nil
         )
         XCTAssertEqual(routeFiles.filter { $0.pathExtension == "json" && $0.lastPathComponent != "order.json" }.count, 1)
+    }
+
+    // Real mouse events, which hosted unit tests cannot send to the stick. Use
+    // click(forDuration:thenDragTo:) for drags: press(forDuration:thenDragTo:)
+    // compiles on macOS but moves nothing.
+    @MainActor
+    func testDraggingTheJoystickMovesTheDotUntilReleased() throws {
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        window.radioButtons["Drive"].click()
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).rightClick()
+        app.menuItems["Teleport"].click()
+        let position = window.staticTexts
+            .matching(NSPredicate(format: "value BEGINSWITH %@", "Local position: ")).firstMatch
+        XCTAssertTrue(position.waitForExistence(timeout: 5))
+        func longitude() throws -> Double {
+            let text = String(describing: position.value ?? "")
+            return try XCTUnwrap(text.split(separator: " ").last.flatMap { Double($0) }, text)
+        }
+        let start = try longitude()
+
+        // The stick is a 120 pt circle, 24 pt from the corner.
+        let stick = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -84, dy: -84))
+        stick.click(forDuration: 0.1, thenDragTo: stick.withOffset(CGVector(dx: 40, dy: 0)),
+                    withVelocity: .default, thenHoldForDuration: 4)
+        XCTAssertGreaterThan(try longitude(), start)
+
+        Thread.sleep(forTimeInterval: 1)
+        let rest = try longitude()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(try longitude(), rest)
+    }
+
+    // The strip beside the joystick took no input in v2.3 (#87). The menu's header
+    // is the coordinate under the pointer, so it changes only if the map moved.
+    @MainActor
+    func testTheMapBesideTheJoystickTakesDragsAndRightClicks() throws {
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+        for start in [CGVector(dx: -220, dy: -84), CGVector(dx: -420, dy: -30)] {
+            let spot = corner.withOffset(start)
+            func coordinateUnderSpot() -> String {
+                spot.rightClick()
+                XCTAssertTrue(app.menuItems["Teleport"].waitForExistence(timeout: 5))
+                let header = app.menuItems.matching(NSPredicate(format: "title MATCHES %@", "-?[0-9.]+, -?[0-9.]+")).firstMatch
+                let title = header.exists ? header.title : ""
+                app.typeKey(.escape, modifierFlags: [])
+                return title
+            }
+            let before = coordinateUnderSpot()
+            XCTAssertFalse(before.isEmpty)
+            spot.click(forDuration: 0.1, thenDragTo: spot.withOffset(CGVector(dx: -60, dy: -60)),
+                       withVelocity: .default, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertNotEqual(coordinateUnderSpot(), before)
+        }
     }
 
     @MainActor

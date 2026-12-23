@@ -70,6 +70,16 @@ actor SimulationActor {
     private var activityToken: Any?
 
     private var lastDisplayPush: MonotonicTimeSource.Instant?
+    // A tick can change state no user action announces: the route ends inside
+    // nav.tick, or motion stops while the display throttle holds back the last
+    // position. These two say what the bridge still has to hear about.
+    private var lastPublishedPlaybackState: NavigationEngine.PlaybackState = .idle
+    private var movedLastTick = false
+    // The map dot is paced by counting ticks, not by comparing times: a 200 ms
+    // threshold against a 100 ms loop drifts between every second and every
+    // third tick. Two ticks is 5 Hz.
+    private static let playbackTicksPerMapMove = 2
+    private var playbackTick = 0
     private var lastDeviationCheck: MonotonicTimeSource.Instant?
     private var deviationStartedAt: MonotonicTimeSource.Instant?
 
@@ -136,6 +146,7 @@ actor SimulationActor {
         integrator.clear()
         lastEmittedCoordinate = nil
         lastDisplayPush = nil
+        movedLastTick = false
         deviationStartedAt = nil
         isScrubbing = false
         recordingCapture.discard()
@@ -214,9 +225,10 @@ actor SimulationActor {
         // ticking segment-0 velocity from there would trace a route-shaped
         // ghost path offset from the polyline. Covers the unseeded (nil
         // position) case too.
+        // A refused play (nothing to traverse) must not move it either.
         let startingFresh = nav.playbackState == .idle
         nav.play(multiplier: multiplier)
-        if startingFresh, let startPoint = nav.expectedPosition {
+        if startingFresh, nav.playbackState == .playing, let startPoint = nav.expectedPosition {
             integrator.reset(to: startPoint)
         }
         await pushSnapshotNow()
@@ -456,7 +468,12 @@ actor SimulationActor {
         guard anyContribution else {
             // Engines inactive — reset deviation tracking and push state only
             // if it just changed (caller doesn't need 10 Hz no-op snapshots).
-            if bridge_routeDeviationMeters != 0 || deviationStartedAt != nil {
+            // The first tick after motion always pushes: the throttle may have
+            // dropped the last position, and "Route here" starts from it.
+            if movedLastTick
+                || nav.playbackState != lastPublishedPlaybackState
+                || bridge_routeDeviationMeters != 0 || deviationStartedAt != nil {
+                movedLastTick = false
                 deviationStartedAt = nil
                 await pushSnapshotNow(routeDeviationMeters: 0)
             }
@@ -466,14 +483,23 @@ actor SimulationActor {
         integrator.step(vx: vx, vy: vy, dt: dt)
         guard let pos = integrator.position else { return }
         emit(pos)
+        movedLastTick = true
 
         if nav.playbackState == .playing {
+            playbackTick &+= 1
+            if playbackTick.isMultiple(of: Self.playbackTicksPerMapMove) { pushMapCoordinate(pos) }
             await maybeCheckDeviation(pos: pos)
+        } else if nav.playbackState != lastPublishedPlaybackState {
+            // The route ended inside this tick. Unthrottled: a dropped push
+            // would leave the controls on "playing" with nothing to retry it.
+            deviationStartedAt = nil
+            await pushSnapshotNow(routeDeviationMeters: 0)
         } else {
             // Joystick-only (no route playing) still needs the bridge updated
             // so SwiftUI sees the moving coordinate. Without this push, emit()
             // keeps streaming SETQ to the device but simulatedCoordinate on
             // the bridge stays frozen on whatever startJoystick last pushed.
+            pushMapCoordinate(pos)
             deviationStartedAt = nil
             await pushSnapshot(routeDeviationMeters: 0)
         }
@@ -536,9 +562,18 @@ actor SimulationActor {
         )
     }
 
-    // Throttled push for the hot path. Playback remains at 2 Hz to keep
-    // MapArea from rebuilding the route MapPolyline on every tick; active
-    // non-playing motion is capped at 10 Hz. The backend still gets every SETQ
+    // Moves the map dot and nothing else, so it can run faster than the
+    // snapshots SwiftUI observes. Not reported to snapshotObserver, which
+    // counts those.
+    private func pushMapCoordinate(_ coordinate: CLLocationCoordinate2D) {
+        let bridge = self.bridge
+        Task { @MainActor in bridge.moveMapDot(to: coordinate) }
+    }
+
+    // Throttled push for the hot path. Every push re-evaluates the views that
+    // show the position or the progress, so playback stays at 2 Hz and active
+    // non-playing motion is capped at 10 Hz; the map dot has its own feed
+    // (pushMapCoordinate). The backend still gets every SETQ
     // tick because backend.setLocationQuiet is called from `emit`, not here.
     private func pushSnapshotThrottled(routeDeviationMeters: Double) async {
         let now = monotonicTime.now
@@ -550,9 +585,13 @@ actor SimulationActor {
         lastDisplayPush = now
         bridge_routeDeviationMeters = routeDeviationMeters
         let snap = makeSnapshot(routeDeviationMeters: routeDeviationMeters)
+        lastPublishedPlaybackState = snap.navigationPlaybackState
         snapshotObserver?(snap)
+        // During playback the tick count paces the map dot. These pushes fall
+        // between its moves and would add their own: 6.5 Hz instead of 5.
+        let movesMapDot = snap.navigationPlaybackState != .playing
         let bridge = self.bridge
-        Task { @MainActor in bridge.apply(snap) }
+        Task { @MainActor in bridge.apply(snap, movesMapDot: movesMapDot) }
     }
 
     // Unthrottled push for state transitions (start/stop/pause/teleport/etc.).
@@ -561,6 +600,7 @@ actor SimulationActor {
         bridge_routeDeviationMeters = dev
         lastDisplayPush = monotonicTime.now
         let snap = makeSnapshot(routeDeviationMeters: dev)
+        lastPublishedPlaybackState = snap.navigationPlaybackState
         snapshotObserver?(snap)
         let bridge = self.bridge
         Task { @MainActor in bridge.apply(snap) }
@@ -617,8 +657,15 @@ actor SimulationActor {
 // MARK: - MainActor side: snapshot apply
 
 @MainActor extension SimulationStateBridge {
-    func apply(_ snap: SimSnapshot) {
-        simulatedCoordinate = snap.simulatedCoordinate
+    // Only the coordinate needs a guard: the @Observable macro skips equal
+    // writes for Equatable fields, and CLLocationCoordinate2D isn't one. Moving
+    // the map dot here is what makes teleport, stop, clear and seek reach it at
+    // once.
+    func apply(_ snap: SimSnapshot, movesMapDot: Bool = true) {
+        if !CLLocationCoordinate2D.isSame(simulatedCoordinate, snap.simulatedCoordinate) {
+            simulatedCoordinate = snap.simulatedCoordinate
+        }
+        if movesMapDot { moveMapDot(to: snap.simulatedCoordinate) }
         persistPositionThrottled()
         navigationPlaybackState = snap.navigationPlaybackState
         navigationProgress = snap.navigationProgress

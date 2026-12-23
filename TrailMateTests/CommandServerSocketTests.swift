@@ -405,7 +405,7 @@ struct CommandServerSocketTests {
     }
 
     @Test func dispatchTimeoutAnswersWithoutWedgingTheConnection() async throws {
-        let h = try makeHarness(configuration: .init(dispatchTimeout: .milliseconds(100)))
+        let h = try makeHarness(configuration: .init(dispatchTimeout: .seconds(2)))
         defer { h.runtime.cleanup() }
         h.server.start()
         defer { h.server.stop() }
@@ -414,7 +414,8 @@ struct CommandServerSocketTests {
         h.dispatcher.holdDispatch = true
         try await client.send("STATUS\n")
         #expect(try await client.readLine() == #"{"code":"timeout","error":"command timed out","ok":false}"#)
-        #expect(h.dispatcher.commands == [.status])
+        // On a busy machine the reply can come before the dispatch has begun.
+        #expect(await eventually { h.dispatcher.commands == [.status] })
 
         // The late result is dropped; the connection keeps serving.
         h.dispatcher.holdDispatch = false

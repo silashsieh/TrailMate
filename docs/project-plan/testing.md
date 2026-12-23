@@ -1,11 +1,14 @@
 # Testing Strategy
 
-**In progress for v2.4.0 (2026-12-23):** on `feat/037-map-surface` the unit suite passes 306 tests
-and the UI target compiles. The UI suite was not run. The CPU gate is recorded in
-[v2.4.0-baseline](v2.4.0-baseline.md), and the owner's hand checks are rows M01 to M10 of the
-[manual smoke plan](../../TrailMateTests/ManualSmokeTestPlan.md).
+**Status (2026-12-24):** v2.4.0/build 15 is published from `3a5f11f`. On the release code, 425 unit
+tests and all 18 active UI tests passed in [CI run 51368537447](https://github.com/silashsieh/TrailMate/actions/runs/51368537447);
+one older drag test stays skipped. The commits after that run changed only the README, images and an
+epic. A real iPhone 18 Pro followed teleport, playback, keyboard steering and the `trailmate` command,
+each checked on the phone's own Apple Maps screen. The CPU gate is in
+[v2.4.0-baseline](v2.4.0-baseline.md). The owner's hand checks M01 to M10 in the
+[manual smoke plan](../../TrailMateTests/ManualSmokeTestPlan.md) are open.
 
-**Status (2026-10-29):** v2.3.0/build 13 is published. The release-branch PR and main push passed
+**Earlier (2026-10-29):** v2.3.0/build 13 is published. The release-branch PR and main push passed
 build, unit, and UI CI; the signed DMG and deployed appcast were verified. The earlier local
 integrated unit run passed 241 tests, and its isolated UI run passed 16 tests with one explicit
 saved-route drag skip. The signed-app F01–F20 matrix, including the real F08 drag, and the

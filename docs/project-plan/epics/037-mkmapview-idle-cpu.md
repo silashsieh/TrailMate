@@ -143,7 +143,8 @@ coordinator `MapSurfaceController` (MainActor) owns:
 - [ ] Owner's hand checks: rows M01 to M10 of the
       [manual smoke plan](../../../TrailMateTests/ManualSmokeTestPlan.md). All automated input was
       synthetic.
-- [ ] Run the UI suite. It compiles, but was not run because it takes over the mouse.
+- [x] Run the UI suite. All 18 active tests passed in CI on the release code, including real mouse
+      drags on the joystick and on the map beside it.
 
 ## Open questions
 

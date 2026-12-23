@@ -2,11 +2,11 @@
 type: epic
 id: 014
 title: README screenshots & GIF demo
-status: in-progress
+status: done
 milestone: v2.4.0
 issue:
 opened: 2026-05-29
-shipped:
+shipped: 2026-12-24
 tags: [docs]
 ---
 

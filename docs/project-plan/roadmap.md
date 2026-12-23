@@ -44,9 +44,8 @@ sync at release cuts; the epic files remain authoritative.
   [041 — Telemetry plane: frequency-partitioned simulation state](epics/041-telemetry-plane.md),
   [037 — Map-surface re-architecture: MKMapView on the telemetry plane for idle CPU](epics/037-mkmapview-idle-cpu.md)
   (build plan: [v2.4.0-design](v2.4.0-design.md); measurements: [v2.4.0-baseline](v2.4.0-baseline.md)).
-  Both were built and validated on `feat/037-integration` in July 2026; that PR (#69) closed
-  unmerged, so the work is re-scheduled here — see each epic's Decisions section. Moved in from
-  v2.3.0 on 2026-09-03: [023 — `trailmate` CLI + stdio MCP shim](epics/023-cli-mcp-shim.md),
+  A first version from July 2026 (PR #69) closed unmerged and was replaced by a smaller design —
+  see each epic's Decisions section. Moved in from v2.3.0 on 2026-09-03: [023 — `trailmate` CLI + stdio MCP shim](epics/023-cli-mcp-shim.md),
   [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md) (the screenshots follow
   the new map surface).
 - **Published stable (v2.3.0 — 2026-10-29) — Correctness, connection robustness & test coverage; post-release acceptance open:**

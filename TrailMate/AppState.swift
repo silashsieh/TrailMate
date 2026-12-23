@@ -681,6 +681,9 @@ final class AppState {
                 guard !session.routeCoordinates.isEmpty else {
                     return CommandResponse.failure(code: "no_route", message: "no route loaded to play")
                 }
+                guard session.canPlayRoute else {
+                    return CommandResponse.failure(code: "no_route", message: "the loaded route has no length to play")
+                }
                 session.startPlayback()
                 return CommandResponse.success()
             }

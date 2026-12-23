@@ -77,7 +77,15 @@ nonisolated final class NavigationEngine {
     // nonzero length. One-point and zero-length routes must never enter
     // `.playing` — tick() would flip them straight back to `.idle` internally,
     // a transition nothing else would think to publish (PR #69 review, High 2).
-    var isPlayable: Bool { coordinates.count >= 2 && totalDistance > 0 }
+    var isPlayable: Bool { Self.canPlay(coordinates) }
+
+    // The same rule for callers that hold a route but not the engine.
+    static func canPlay(_ route: [CLLocationCoordinate2D]) -> Bool {
+        zip(route, route.dropFirst()).contains { from, to in
+            CLLocation(latitude: from.latitude, longitude: from.longitude)
+                .distance(from: CLLocation(latitude: to.latitude, longitude: to.longitude)) > 0
+        }
+    }
 
     func play(multiplier: Double) {
         guard isPlayable else {

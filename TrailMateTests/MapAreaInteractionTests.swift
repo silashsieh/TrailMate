@@ -127,6 +127,22 @@ extension HostedMapAreaTests {
             await area.finish()
         }
 
+        // The menu is outside the window's view tree and has to be given the language.
+        @Test func theMenuIsInTheLanguageOfTheApp() async throws {
+            let area = try await MapAreaWindow(locale: Locale(identifier: "zh-Hant"))
+            let map = try #require(area.map)
+            await area.app.loadDrawnRoute([point(25.03, 121.56), point(25.04, 121.56)])
+            let path = try #require(Bundle.main.path(forResource: "zh-Hant", ofType: "lproj"))
+            let chinese = try #require(Bundle(path: path))
+            let expected = ["Teleport", "Go directly", "Route here", "Append direct", "Append route",
+                            "Wander nearby…", "Copy Coordinate"]
+                .map { chinese.localizedString(forKey: $0, value: nil, table: nil) }
+            let menu = try #require(rightClickMenu(in: area, on: map))
+            #expect(Array(titles(of: menu).dropFirst()) == expected)
+            #expect(!expected.contains("Teleport"))
+            await area.finish()
+        }
+
         // MARK: - Follow
 
         // The whole path: button, binding, camera, and back.

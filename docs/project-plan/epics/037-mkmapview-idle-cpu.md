@@ -230,7 +230,9 @@ coordinator `MapSurfaceController` (MainActor) owns:
   "playing".
 - Fixed on the way: a steering key released during a long-press left the dot walking, and Esc
   during a stroke did nothing. AppKit's recognizers held the keys back.
-- Repeated test runs exhaust the Mac's preferences daemon. See [[../testing|testing]].
+- Fixed on the way: the right-click menu was in English whatever the app's language. A hosting menu
+  starts with an empty locale and has to be given one.
+- Repeated test runs exhausted the Mac's preferences daemon. Fixed; see [[../testing|testing]].
 
 ## Acceptance criteria
 

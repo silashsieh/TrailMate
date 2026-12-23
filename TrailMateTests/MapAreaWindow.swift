@@ -26,7 +26,8 @@ final class MapAreaWindow {
 
     // The joystick is armed for the selected session from launch, which is the
     // state issue #87 was reported in.
-    init(width: CGFloat = 1100, height: CGFloat = 700, region: MKCoordinateRegion = taipei) async throws {
+    init(width: CGFloat = 1100, height: CGFloat = 700, region: MKCoordinateRegion = taipei,
+         locale: Locale = .current) async throws {
         session = try SessionWorkflowHarness()
         MapCameraPersistence.save(region, to: session.app.defaults)
         window = OffScreenWindow(
@@ -39,6 +40,7 @@ final class MapAreaWindow {
             rootView: MapAreaInSplitView()
                 .environment(session.app)
                 .defaultAppStorage(session.app.defaults)
+                .environment(\.locale, locale)
         )
         window.setContentSize(NSSize(width: width, height: height))
         window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))

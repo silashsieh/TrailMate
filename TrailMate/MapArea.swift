@@ -10,6 +10,7 @@ import SwiftUI
 // values are in MapControlsOverlay. Reading them in an event handler is fine.
 struct MapArea: View {
     @Environment(AppState.self) private var appState
+    @Environment(\.locale) private var locale
     @State private var pendingDestination: CLLocationCoordinate2D?
     // Session-only, like MapKit's user-tracking: not persisted across launches.
     // The map turns it off itself when the user moves the camera.
@@ -40,7 +41,12 @@ struct MapArea: View {
                 },
                 onLongPress: longPressed,
                 onStroke: stroked,
-                menu: { NSHostingMenu(rootView: DestinationMenu(coordinate: $0, appState: appState)) }
+                menu: { [locale] coordinate in
+                    // A hosting menu starts with an empty locale, which shows every
+                    // item in English whatever the app's language is.
+                    NSHostingMenu(rootView: DestinationMenu(coordinate: coordinate, appState: appState)
+                        .environment(\.locale, locale))
+                }
             )
             .ignoresSafeArea()
         }

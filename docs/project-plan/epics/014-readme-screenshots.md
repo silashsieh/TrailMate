@@ -2,7 +2,7 @@
 type: epic
 id: 014
 title: README screenshots & GIF demo
-status: open
+status: in-progress
 milestone: v2.4.0
 issue:
 opened: 2026-05-29
@@ -20,9 +20,9 @@ README wants screenshots and a short GIF demo of teleport / route / joystick.
 Add screenshots and a GIF demo to the top-level README (end-user facing).
 
 ## Stories
-- [ ] Capture screenshots (map, route playback, joystick)
-- [ ] Record a short GIF demo
-- [ ] Embed in README
+- [x] Capture screenshots (map, route playback, joystick)
+- [x] Record a short GIF demo
+- [x] Embed in README
 
 ## Decisions made along the way
 
@@ -31,5 +31,10 @@ Add screenshots and a GIF demo to the top-level README (end-user facing).
   ([[037-mkmapview-idle-cpu]]) has landed, so they capture the final map UI rather than a
   surface about to be replaced.
 
+- **Recorded from a DEBUG build in UI-test mode (2026-12-23).** A temporary UI test drove two fake
+  iPhones with `--uitest-two-devices` in English while `screencapture -v` recorded the window, so no
+  personal route, device name or location can appear. ffmpeg cut the recording into the GIF and the
+  stills in `docs/images/`. Take new ones the same way.
+
 ## Acceptance criteria
-- [ ] README shows current UI with at least one motion demo
+- [x] README shows current UI with at least one motion demo

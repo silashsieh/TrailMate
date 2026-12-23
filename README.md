@@ -2,6 +2,8 @@
 
 > *A native macOS companion for simulating real-time GPS location on iOS devices.*
 
+![Teleporting a simulated location, playing a route, and steering with the joystick](docs/images/demo.gif)
+
 -----
 
 ## Project Description
@@ -13,6 +15,10 @@ TrailMate offers three ways to control the device's location, all available at t
 - **Teleport** — right-click (or long-press) anywhere on the map → Teleport to instantly set the device's location.
 - **Route** — enter From/To, calculate a walking/cycling/driving route, and play it back at configurable speed.
 - **Joystick** — drive the device's location in real time with a game controller or on-screen virtual stick.
+
+| Playing a route, with a second iPhone in red | Steering with the joystick |
+|---|---|
+| ![A route across Taipei at 53 percent, with the playback controls in the sidebar](docs/images/route.png) | ![The on-screen joystick pushed right, moving the blue dot along a street near Taipei 101](docs/images/joystick.png) |
 
 These coexist rather than being mutually exclusive: teleport to a starting point, play a route, then grab the joystick to deviate from it — no mode switch required.
 

@@ -31,14 +31,18 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
   via accessibility, so the Mac must have a GUI session (and the terminal may need an
   Automation/Accessibility grant on first run). Unit-only:
   `-skip-testing:TrailMateUITests`; UI-only: `-only-testing:TrailMateUITests`.
-- **Known problem: many runs in a row break saving preferences on the Mac.** Each test host creates
-  preference domains of its own (`com.sh.TrailMate.Tests.<uuid>` and others) and leaves small files
-  in `~/Library/Preferences`. On 2026-12-22 about 840 appeared within an hour. At 20:47 the user's
-  `cfprefsd` logged "Too many open files", and six hours later it still held 508 descriptors on that
-  folder and refused reads and writes from TrailMate, Activity Monitor and cmux alike. Sign:
-  `defaults write x.y z 1` fails with "Could not write domain". It did not recover by itself.
-  Logging out, or `killall cfprefsd`, starts a fresh one. The unit tests still pass in that state.
-  Not fixed yet: the tests should share or clean up their domains.
+- Tests take their preference domains from a fixed set of names (`TestDefaults`, and one name each
+  for the unit-test host and the UI tests), so repeated runs reuse them. macOS's `cfprefsd` keeps a
+  file open for every domain it has seen and never lets go: a new random name per test once used up
+  its limit and stopped every app on the Mac from saving settings. Never make a domain name from a
+  UUID. If `defaults write x.y z 1` says "Could not write domain", log out or run `killall cfprefsd`.
+- The UI-test runner is sandboxed and cannot clear the app's preferences. The app does it: a test
+  host whose runtime root differs from the one recorded in the domain starts with an empty domain,
+  while a relaunch inside one test keeps its settings.
+- With `-test-iterations`, the first round is far slower than an ordinary run (many tests take
+  several seconds, up to 13) for a reason not yet found, and the 3-second waits in
+  `CommandServerSocketTests` can expire in it. Judge flakiness by the later rounds and by
+  separate ordinary runs.
 - Local app-hosted UI runs should build with a unique test-only `PRODUCT_BUNDLE_IDENTIFIER`
   override and unique DerivedData, then use the same DerivedData for `test-without-building`.
   On the first WP10 UI run, macOS wrote to the personal
@@ -77,6 +81,13 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 | `CommandProtocolTests` | AI command-layer value types: verb parsing (case, whitespace, missing/invalid args), JSON response encoding (optionals omitted), greeting line. |
 | `CommandDispatchTests` | Every AI verb's positive/failure path, per-device STATUS, CONNECT idempotency and GUI focus, A-never-moves-B, and clean recording versus noisy backend coordinates. Fake discovery, backend, connection attempter, clock, and temporary runtime avoid live services. |
 | `CommandServerSocketTests` | Real Unix-socket lifecycle and framing with a fake dispatcher: owner-only directory, greeting, fragmented/multiple/oversized lines, client close, stale node, toggle, and stop/start epochs under a private temporary root. |
+| `ClientRequestTests`, `SocketLocationTests` | The `trailmate` client's request lines read back through the app's own `Command.parse`, exact number round-trips, matching protocol version and line limit, input refused before sending, and the socket path and its overrides compared with `AppRuntimePaths.live`. |
+| `AppClientTests`, `ConnectionWaitTests` | The client against a real `CommandServer` with a fake dispatcher (verbatim replies, long lines, many clients at once, the app's timeout) and against scripted peers (wrong service, other version, silence, hang-ups before and during a reply). Also `connect --wait` and choosing the only connected device while another is in each connection state. |
+| `CommandLineToolTests` | End to end: the `trailmate` binary embedded in the test host, run as a subprocess against that server, checking stdout, stderr, and exit code for every command and failure kind, plus `--help` and `--version`. Also commands run with stdin, stdout, or stderr closed, and with nobody reading stderr. |
+| `MCPServerTests` | The MCP protocol, message by message, without an app: version negotiation and result fields for the handshake revisions and for 2026-07-28, parse errors, ids, notifications, malformed requests, and 2025-03-26 batches. |
+| `MCPToolTests` | The MCP tools against a real `CommandServer` with a fake dispatcher: descriptions, schemas, and annotations; arguments refused before connecting; the command each tool sends; choosing the only connected device; explanations of failures and which of them advise connecting; and call order, cancellation (in a batch too), and `ping` while a call is held. |
+| `MCPCommandTests` | End to end over pipes: the embedded `trailmate mcp` run as an MCP client runs it. Initialize, list tools, teleport, and check that the dispatcher received it; a session without a handshake; TrailMate opening and closing during a session; input ending early; a client that goes away; and clients that close stderr, stop reading it, or never read it. |
+| `CommandLineToolInstallerTests` | The Settings installer in temporary directories: install, replace, uninstall, an app that was moved, files and links that are not TrailMate's, the absence of an app identity in the tool's entitlements, translocation and disk images, when administrator rights are requested, and argument quoting through the real AppleScript without its privileges clause. |
 | `AppRuntimePathsTests`, `MonotonicTimeSourceTests` | Hosted-process and explicit runtime/defaults isolation, live-path compatibility without writes, and controllable monotonic time. |
 | `AppStateSessionTests`, `DeviceSessionRouteTests` | Session add/remove/selection, joystick and tuning ownership, connected-name tracking, independent routes, offline build/play/stop/save, search success/failure, coordinate copy, and disconnect/re-attach mirroring. Uses fake routing/search/backends and an isolated clipboard writer. |
 | `DeviceDiscoveryServiceTests`, `TunnelBrokerMapTests` | USB/Wi-Fi/malformed/missing discovery rows; fake UDID maps, usbmux preference/fallback, endpoint changes, errors, and controllable timeout. No real lister or localhost tunneld. |

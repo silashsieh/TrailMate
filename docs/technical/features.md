@@ -155,9 +155,23 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 ### AI control (command socket) (epic 019)
 
-- An off-by-default AF_UNIX command socket (`ai.sock` under Application Support) lets an external agent (e.g. Claude Code, connecting with `nc -U`) drive the app through the *same* facade the GUI uses, so every command still passes the `emit()` chokepoint (noise + recording). Enabled via a Settings toggle ("AI control"); no socket exists until opted in. (A wrapping `trailmate` CLI and an installable MCP shim are planned but not yet shipped — see [Deferred / dropped](#deferred--dropped).)
+- An off-by-default AF_UNIX command socket (`ai.sock` under Application Support) lets an external agent (e.g. Claude Code) drive the app through the *same* facade the GUI uses, so every command still passes the `emit()` chokepoint (noise + recording). Enabled via a Settings toggle ("AI control"); no socket exists until opted in.
 - Line protocol modeled on the daemon's (one verb per line, JSON `{ok,code,data?,error?}` response). Verbs: `DEVICES`, `STATUS`, `CONNECT`, `DISCONNECT`, `TELEPORT`, `ROUTE`, `PLAY`, `PAUSE`, `STOP`, `SEEK`, `CLEAR`. A greeting line advertises a protocol version on connect.
 - **Device-addressed:** every device-scoped verb carries the target UDID; dispatch resolves the connected session by `connectedUDID` (never the GUI selection), so a command for device A can never reach device B. Unknown vs not-connected devices return distinct machine-readable error codes.
+
+### Command-line tool (epic 023)
+
+- `trailmate`, embedded at `TrailMate.app/Contents/Helpers/trailmate`, is a thin client of the command socket with one command per verb: `devices`, `status`, `connect`, `disconnect`, `teleport`, `route`, `play`, `pause`, `stop`, `seek`, `clear`. It never opens the app, starts a tunnel, or uses `sudo`. User reference: [command-line.md](../command-line.md).
+- Coordinates, progress, UDIDs, and route size are checked before anything is sent. `--device` can be left out only when exactly one device is connected and no other is connecting or reconnecting, and the tool then names it on stderr. `connect --wait` polls `STATUS` up to a time limit.
+- `--json` prints the app's reply unchanged on stdout; errors and notes go to stderr; each kind of failure has its own exit code.
+- **Settings → AI Control** installs `/usr/local/bin/trailmate` as a symlink to the embedded tool and removes it again. It asks for administrator rights only when the folder is protected, refuses while the app runs translocated or from a disk image, and never replaces anything that is not a TrailMate link. Once installed, it shows the registration entry for MCP clients.
+
+### MCP server (epic 023)
+
+- `trailmate mcp` is a stdio MCP server for Claude Desktop, Claude Code, and other MCP clients. It is part of the command-line tool, with one tool per command, and uses the same socket client and input checks.
+- It supports MCP revision 2026-07-28 and the handshake revisions from 2024-11-05 to 2025-11-25.
+- It starts and lists its tools while TrailMate is closed. A closed app, disabled AI control, a device that is not connected, or a wrong argument is a tool result marked as an error, with the next step to take.
+- Tool calls run in order, and one that is cancelled before its turn is never sent. Read-only and destructive tools are marked as such, so a client can ask before `disconnect`, `route`, and `clear`.
 
 ### Menu bar & background mode (epic 021)
 
@@ -192,7 +206,6 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 Items considered during planning that were dropped, deferred, or superseded.
 
-- **`trailmate` CLI and installable MCP shim (epic 019).** v2.0.0 shipped only the AF_UNIX command socket; agents drive it directly over `nc -U`. The planned `trailmate` CLI wrapper (swift-argument-parser, embedded in `Contents/Helpers/`) and the stdio MCP shim that would register into Claude Desktop / other MCP clients are not yet built. Tracked as epic 023 (GitHub issue #54).
 - **SMAppService privileged helper.** Still using `osascript … with administrator privileges`. One auth dialog per session is acceptable for personal use; Developer ID signing is now available, but designing and installing a privileged helper remains separate work.
 - **DDI auto-mounting.** User mounts via Xcode or `pymobiledevice3 mounter auto-mount` once per OS update.
 - **Reconnect button.** Replaced by automatic teardown on tunnel/daemon exit; user re-runs Connect manually.

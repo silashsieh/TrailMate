@@ -33,6 +33,10 @@ TrailMate/
 │   ├── CommandServer.swift            # AF_UNIX command socket (off by default; inverse of DaemonBridge)
 │   ├── SocketPath.swift               # ai.sock path + permission/length guards
 │   ├── AISettingsSection.swift        # Settings "AI control" toggle subview
+│   ├── CommandLineToolSettings.swift  # Settings rows: install the trailmate command, MCP registration entry
+│   ├── CommandLineToolInstaller.swift # /usr/local/bin/trailmate symlink: status, install, uninstall
+│   ├── ScriptProcess.swift            # runs a short sh script as the user or the administrator
+│   ├── MCPRegistration.swift          # MCP client configuration entry
 │   ├── UpdaterController.swift        # Sparkle lifecycle + observable update preferences
 │   ├── CheckForUpdatesView.swift      # application-menu update command
 │   ├── MenuBarStatusView.swift        # MenuBarExtra content: live status + quick actions
@@ -58,6 +62,9 @@ TrailMate/
 │   ├── WanderPresetPersistence.swift  # wander sheet radius/duration recall
 │   ├── WanderRouteBuilder.swift       # chained MKDirections hops for Wander nearby
 │   └── Assets.xcassets                # (also: LanguagePreference, MockSimulationBackend, UITestSupport)
+│
+├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
+├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
 │
 ├── TrailMate.xcodeproj                # Xcode project (hand-managed, no XcodeGen)
 ├── TrailMate.entitlements
@@ -285,7 +292,28 @@ PLAY <udid> | PAUSE <udid> | STOP <udid> | SEEK <udid> <0…1> | CLEAR <udid>
 {"ok":false,"code":"not_connected","error":"device … is not connected"}
 ```
 
-`ok` means *accepted*, not completed (most moves are fire-and-forget; read `STATUS` for realized state). Device-scoped verbs carry the target UDID; dispatch resolves the connected session by `connectedUDID` and **never** reads the GUI's `selectedSessionID`, so a command for device A can never reach device B. A greeting line on connect advertises the protocol version. Adding a verb means updating `CommandProtocol.swift`, `AppState.dispatch(_:)`, and this section together (see CLAUDE.md); the planned `trailmate` CLI is not yet built (see [features.md](features.md#deferred--dropped)), but will need the same treatment once it ships.
+`ok` means *accepted*, not completed (most moves are fire-and-forget; read `STATUS` for realized state). Device-scoped verbs carry the target UDID; dispatch resolves the connected session by `connectedUDID` and **never** reads the GUI's `selectedSessionID`, so a command for device A can never reach device B. A greeting line on connect advertises the protocol version. Adding a verb means updating `CommandProtocol.swift`, `AppState.dispatch(_:)`, and this section together (see CLAUDE.md), and then the client below.
+
+**Clients.** `trailmate` is the first-party client. Its Xcode target and Swift module are named `TrailMateCLI`, because `trailmate` and the app's `TrailMate` would share build folders on a case-insensitive volume; only the product is named `trailmate`. The app target copies it to `Contents/Helpers/` and signs it on copy. Two folders make up the tool:
+
+- `TrailMateClient/` implements the sending side of the protocol. `ClientRequest` validates and renders a line, `AppClient.perform(_:)` opens a connection, checks the greeting, sends the line, and returns a `ClientReply`, and `ExitStatus` classifies the outcome. It shares no source with the app: `ClientRequestTests` holds it to the app's own `Command.parse`, protocol version, and line limit.
+- `TrailMateCLI/` holds the swift-argument-parser commands on top. The app target does not link that package.
+
+`AppClient` uses one connection per request, so it has no session to restore when the app restarts. It waits 20 s for a reply, longer than the server's own 15 s dispatch timeout, so the app's `timeout` answer reaches the caller.
+
+**MCP server.** `trailmate mcp` is a second front end on the same client: hand-written JSON-RPC 2.0 over stdin and stdout, one message per line, without an MCP SDK.
+
+- `MCPServer` (in `TrailMateClient/`) handles one line at a time and has no I/O of its own; `MCPCommand` (in `TrailMateCLI/`) connects it to stdin and stdout. Only tool calls open the command socket.
+- It serves both eras of MCP. A request whose `_meta` names a protocol version follows revision 2026-07-28: no handshake, `server/discover`, and result fields such as `resultType`. Any other request follows the `initialize` handshake revisions, 2024-11-05 to 2025-11-25. The choice is made per request.
+- Tool calls run on one serial queue, so commands sent together reach the app in order. Everything else, such as `ping` or a cancellation, is handled at once. A call cancelled while queued is never sent. The calls of a 2025-03-26 batch follow the same rules; only their replies wait for each other.
+- `MCPTool+Catalog.swift` lists the tools: description, argument schema, annotations, and the `ClientRequest` each one sends. `MCPArguments` refuses unknown argument names, because ignoring a misspelt `device` could move the wrong iPhone.
+- A malformed message or unknown tool is a JSON-RPC error. Anything the model can act on, including TrailMate being closed, is a tool result with `isError`, worded by `MCPToolError` for the tool that was called. Only a tool that needs a connection advises the model to connect; `disconnect`, `pause`, `stop`, and `clear` do not.
+
+**Choosing the device.** When no device is named, `DeviceChoice` sends `STATUS` first and accepts only a single device in use. One that is `connecting` or `reconnecting` counts as in use, so a moment's lost connection cannot redirect a command to the other iPhone. If `STATUS` fails, the client reports that the command was not sent.
+
+**Standard streams.** `StandardStreams.prepare()` runs before anything else. It opens `/dev/null` on any of descriptors 0 to 2 that was closed at launch, because the socket would otherwise get that number and printed text would reach the app as commands. It also ignores `SIGPIPE`. Writing to stderr can fail but never ends the tool, and in the MCP server it never waits either: a message for which there is no room is dropped.
+
+The client finds the socket at the same Application Support path as `AppRuntimePaths.live`. `--socket` or `TRAILMATE_SOCKET` overrides it, which is how tests stay away from the live socket. An empty `--socket` is a usage error rather than a fallback to that path.
 
 ## Coordinate Math
 

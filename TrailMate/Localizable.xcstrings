@@ -60,6 +60,16 @@
         }
       }
     },
+    "%@ already exists and does not belong to TrailMate, so it was left alone. Move or rename it, and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已經存在，而且不屬於 TrailMate，因此未作更動。請將它移走或重新命名，然後再試一次。"
+          }
+        }
+      }
+    },
     "%@ · %@ · %lld pts": {
       "localizations": {
         "en": {
@@ -115,12 +125,52 @@
         }
       }
     },
+    "AI Control": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 控制"
+          }
+        }
+      }
+    },
     "Add Stop": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "加入停靠點"
+          }
+        }
+      }
+    },
+    "Add this to the configuration file of an MCP client, such as Claude Desktop:": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將以下內容加入 MCP 用戶端（例如 Claude Desktop）的設定檔："
+          }
+        }
+      }
+    },
+    "Adds the trailmate command to %@, so scripts, AI agents, and MCP clients can control TrailMate. macOS may ask for an administrator password.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "將 trailmate 指令加入 %@，讓指令稿、AI 代理程式與 MCP 用戶端都能操控 TrailMate。macOS 可能會要求輸入管理員密碼。"
+          }
+        }
+      }
+    },
+    "Administrator approval was cancelled. Nothing was changed.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你取消了管理員授權，因此未作任何變更。"
           }
         }
       }
@@ -271,6 +321,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "關閉"
+          }
+        }
+      }
+    },
+    "Command-line tool": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令列工具"
           }
         }
       }
@@ -505,6 +565,16 @@
         }
       }
     },
+    "Enable AI control": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "啟用 AI 控制"
+          }
+        }
+      }
+    },
     "End": {
       "localizations": {
         "zh-Hant": {
@@ -625,6 +695,26 @@
         }
       }
     },
+    "Install": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安裝"
+          }
+        }
+      }
+    },
+    "Installed at %@. Run “trailmate --help” in Terminal to get started.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安裝在 %@。在「終端機」執行 trailmate --help 即可查看用法。"
+          }
+        }
+      }
+    },
     "Joystick": {
       "localizations": {
         "zh-Hant": {
@@ -661,6 +751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "啟動"
+          }
+        }
+      }
+    },
+    "Lets AI tools (e.g. Claude Code) teleport, plan and play routes, and read status over a local Unix socket. No network port is opened.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許 AI 工具（例如 Claude Code）透過本機 Unix socket 傳送模擬位置、規劃並播放路線，以及讀取狀態。不會開啟任何網路連接埠。"
           }
         }
       }
@@ -717,6 +817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "循環 %lld / %@"
+          }
+        }
+      }
+    },
+    "MCP server": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MCP 伺服器"
           }
         }
       }
@@ -1223,6 +1333,16 @@
         }
       }
     },
+    "Socket": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Socket"
+          }
+        }
+      }
+    },
     "Speed": {
       "localizations": {
         "zh-Hant": {
@@ -1349,6 +1469,46 @@
         }
       }
     },
+    "The command-line tool could not be changed: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法變更命令列工具：%@"
+          }
+        }
+      }
+    },
+    "The trailmate command belongs to another copy of TrailMate: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trailmate 指令目前指向另一份 TrailMate：%@"
+          }
+        }
+      }
+    },
+    "The trailmate command does not work, because the copy of TrailMate it points to was moved, renamed, or deleted. Click “Use This Copy” to repair it. Missing file: %@": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原先指向的 TrailMate 已移動、改名或刪除，因此 trailmate 指令無法使用。按一下「改用目前這份 TrailMate」即可修復。找不到的檔案：%@"
+          }
+        }
+      }
+    },
+    "This copy of TrailMate does not contain the command-line tool. Download TrailMate again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這份 TrailMate 不含命令列工具。請重新下載 TrailMate。"
+          }
+        }
+      }
+    },
     "To": {
       "localizations": {
         "zh-Hant": {
@@ -1382,6 +1542,26 @@
         }
       }
     },
+    "TrailMate is running from a disk image. Drag it to the Applications folder, open it from there, and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TrailMate 正從磁碟映像檔執行。請將它拖到「應用程式」檔案夾，從該處開啟後再試一次。"
+          }
+        }
+      }
+    },
+    "TrailMate needs your approval to change the trailmate command.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TrailMate 需要你的許可，才能變更 trailmate 指令。"
+          }
+        }
+      }
+    },
     "Transport": {
       "localizations": {
         "zh-Hant": {
@@ -1392,12 +1572,32 @@
         }
       }
     },
+    "Uninstall": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除安裝"
+          }
+        }
+      }
+    },
     "Updates": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "更新"
+          }
+        }
+      }
+    },
+    "Use This Copy": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改用目前這份 TrailMate"
           }
         }
       }
@@ -1478,6 +1678,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "公尺"
+          }
+        }
+      }
+    },
+    "macOS is running TrailMate from a temporary location. Move TrailMate to the Applications folder, open it from there, and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 正從暫存位置執行 TrailMate。請將 TrailMate 移到「應用程式」檔案夾，從該處開啟後再試一次。"
           }
         }
       }

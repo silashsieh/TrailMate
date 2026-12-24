@@ -63,7 +63,8 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 
 ## CI
 
-`.github/workflows/swift.yml` runs three parallel jobs on every push/PR to `main`:
+`.github/workflows/swift.yml` runs three parallel jobs on every push/PR to `main`, except when it
+changes only Markdown files or files under `docs/`:
 
 - **build** — `packaging/release.sh` (full DMG build), unchanged.
 - **test** — rebuilds `PythonResources/` (the app's Resources phase needs it; the

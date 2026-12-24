@@ -3,11 +3,20 @@
 
 name: Swift
 
+# Nothing here can change the result of a documentation-only change, and macOS
+# runners are scarce. One file outside these paths is enough to run everything.
+# Not by image type: the app icon in TrailMate.icon/ is made of PNGs.
 on:
   push:
     branches: [ "main" ]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
     branches: [ "main" ]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
 
 jobs:
   build:

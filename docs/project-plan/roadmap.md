@@ -38,6 +38,9 @@ LIMIT 10
 Dataview can't render on GitHub, so here's the current picture in prose. Keep it loosely in
 sync at release cuts; the epic files remain authoritative.
 
+- **Published stable (v2.4.1 — 2026-12-24) — Bundled Python runtime:**
+  pymobiledevice3 11.83.0 and Python 3.15.3, with every library locked, so a release contains what was
+  tested ([release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.1)).
 - **Published stable (v2.4.0 — 2026-12-24) — New map surface, CLI and MCP server; post-release acceptance open:**
   [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md) is done.
   [041 — Telemetry plane](epics/041-telemetry-plane.md),

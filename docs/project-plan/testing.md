@@ -1,6 +1,13 @@
 # Testing Strategy
 
-**Status (2026-12-24):** v2.4.0/build 15 is published from `3a5f11f`. On the release code, 425 unit
+**Status (2026-12-24, evening):** v2.4.1/build 16 is published from `5c54cb3`. It changes only the
+bundled Python runtime. The PR's build, unit and UI checks passed on the same code, and a real iPhone
+18 Pro followed teleport, playback, steering, a reconnect and the `trailmate` command. The public app
+contains exactly the 96 libraries locked in `packaging/requirements.txt`. Not tested with this build:
+connecting over Wi-Fi. During the iPhone test the first teleport ended once in `TUNNEL_DOWN` ("The DTX
+service channel is closed"); the app reconnected by itself, and the cause was not found.
+
+**Earlier (2026-12-24):** v2.4.0/build 15 is published from `3a5f11f`. On the release code, 425 unit
 tests and all 18 active UI tests passed in [CI run 51368537447](https://github.com/silashsieh/TrailMate/actions/runs/51368537447);
 one older drag test stays skipped. The commits after that run changed only the README, images and an
 epic. A real iPhone 18 Pro followed teleport, playback, keyboard steering and the `trailmate` command,

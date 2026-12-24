@@ -6,6 +6,8 @@ bundled Python runtime. The PR's build, unit and UI checks passed on the same co
 contains exactly the 96 libraries locked in `packaging/requirements.txt`. Not tested with this build:
 connecting over Wi-Fi. During the iPhone test the first teleport ended once in `TUNNEL_DOWN` ("The DTX
 service channel is closed"); the app reconnected by itself, and the cause was not found.
+On 2026-12-25 the owner updated their own Mac and reported that all functions work. That is a general
+confirmation, not a row-by-row pass of the manual plan.
 
 **Earlier (2026-12-24):** v2.4.0/build 15 is published from `3a5f11f`. On the release code, 425 unit
 tests and all 18 active UI tests passed in [CI run 51368537447](https://github.com/silashsieh/TrailMate/actions/runs/51368537447);

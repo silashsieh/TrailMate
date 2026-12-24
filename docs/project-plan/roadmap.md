@@ -42,18 +42,17 @@ sync at release cuts; the epic files remain authoritative.
   pymobiledevice3 11.83.0 and Python 3.15.3, with every library locked, so a release contains what was
   tested ([release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.1)). The owner updated on
   2026-12-25 and reported that all functions work.
-- **Published stable (v2.4.0 — 2026-12-24) — New map surface, CLI and MCP server; post-release acceptance open:**
-  [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md) is done.
+- **Published stable (v2.4.0 — 2026-12-24) — New map surface, CLI and MCP server:**
+  [014 — README screenshots & GIF demo](epics/014-readme-screenshots.md),
   [041 — Telemetry plane](epics/041-telemetry-plane.md),
   [037 — Map-surface re-architecture on MKMapView](epics/037-mkmapview-idle-cpu.md) and
-  [023 — `trailmate` CLI + MCP server](epics/023-cli-mcp-shim.md) shipped too
+  [023 — `trailmate` CLI + MCP server](epics/023-cli-mcp-shim.md) are done
   (build plan: [v2.4.0-design](v2.4.0-design.md); measurements: [v2.4.0-baseline](v2.4.0-baseline.md)).
   The [release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.0) closed #54 and #87. Its
-  signature, notarization and update feed were verified on the public download. The three epics stay
-  in progress until these are checked by hand: the map with a real trackpad, installing the command
-  through the administrator prompt, a real MCP client, and the update from v2.3.1. Playback uses 5.7%
-  CPU against a limit of 5%, which was known when the owner released it; most of it is the sidebar
-  and other readouts. PR #69 was replaced by a smaller design.
+  signature, notarization and update feed were verified on the public download. The owner
+  accepted all of it on 2026-12-25 after using v2.4.1; each epic lists what was not confirmed one by
+  one. Playback uses 5.7% CPU against a limit of 5%, which was known when the owner released it; most
+  of it is the sidebar and other readouts. PR #69 was replaced by a smaller design.
 - **Shipped (v2.1.3 — 2026-09-03) — Sparkle bootstrap hotfix:**
   [047 — Repair the Sparkle bootstrap and DMG integrity checks](epics/047-repair-sparkle-bootstrap.md).
 - **Published stable (v2.3.0 — 2026-10-29) — Correctness, connection robustness & test coverage; post-release acceptance open:**

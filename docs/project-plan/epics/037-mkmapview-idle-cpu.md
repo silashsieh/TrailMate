@@ -2,11 +2,11 @@
 type: epic
 id: 037
 title: Map-surface re-architecture — MKMapView + frequency-partitioned data flow (idle CPU)
-status: in-progress
+status: done
 milestone: v2.4.0
 issue: 87
 opened: 2026-06-24
-shipped:
+shipped: 2026-12-24
 tags: [performance, ui, map, architecture]
 ---
 
@@ -220,6 +220,10 @@ coordinator `MapSurfaceController` (MainActor) owns:
   conversion medium-high — five interactive checks remain for the owner (conversion
   correctness, scroll-wheel zoom under `isScrollEnabled = false`, map stillness under a
   stroke, click/pan latency, menu placement) — hand-test script in the spike findings doc.
+- **Closed as done by the owner (2026-12-25).** After updating to v2.4.1 the owner reported that all
+  functions work, and accepted the epic on that basis. Rows M01 to M10 were not run one by one, and
+  playback stays at 5.7% CPU against the limit of 5%. Getting below it means less work in the sidebar
+  and the other readouts, which is a new epic.
 
 ## Bugs / follow-ups found while building
 

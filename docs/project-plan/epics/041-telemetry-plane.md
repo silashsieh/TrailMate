@@ -2,11 +2,11 @@
 type: epic
 id: 041
 title: Telemetry plane — frequency-partitioned simulation state
-status: in-progress
+status: done
 milestone: v2.4.0
 issue:
 opened: 2026-07-10
-shipped:
+shipped: 2026-12-24
 tags: [performance, architecture, simulation]
 ---
 
@@ -101,6 +101,8 @@ path with a guard for every field.
   independent subscriber ever appears, give each subscriber its own `bufferingNewest(1)`
   channel; never attach two iterators to one stream. Consumer tasks are stored and cancelled
   by session ID and map-surface lifetime.
+- **Closed as done by the owner (2026-12-25),** together with [[037-mkmapview-idle-cpu]]. The CPU of
+  this epic alone was never measured, and no longer can be told apart from the map's.
 
 ## Bugs / follow-ups found while building
 

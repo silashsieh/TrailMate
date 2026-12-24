@@ -2,11 +2,11 @@
 type: epic
 id: 023
 title: trailmate CLI + stdio MCP shim (AI integration follow-up)
-status: in-progress
+status: done
 milestone: v2.4.0
 issue: 54
 opened: 2026-06-19
-shipped:
+shipped: 2026-12-24
 tags: [ai, cli, mcp]
 ---
 
@@ -175,6 +175,10 @@ Decided while building the MCP server (specification checked 2026-12-22):
   identity (`com.apple.application-identifier`) that a bare executable has no profile for.
 - **The help for `route` and `stop` was corrected on the way:** loading a route moves the iPhone
   to its first point, and `status` has no coordinate after `stop`.
+- **Closed as done by the owner (2026-12-25).** After updating to v2.4.1 the owner reported that all
+  functions work, and accepted the epic on that basis. The boxes still open below were not confirmed
+  one by one: cancelling the administrator prompt, uninstalling, `connect --wait`, and a teleport from
+  Claude Desktop and from Claude Code. A problem there is a new epic.
 
 ## Bugs / follow-ups found while building
 

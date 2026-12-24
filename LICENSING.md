@@ -59,7 +59,7 @@ it invokes as a subprocess.
 
 The bundled GPL libraries (`pymobiledevice3` and its ecosystem — see
 `THIRD-PARTY-LICENSES.md`) are shipped **unmodified** from the versions pinned
-by `packaging/build.sh`. Their complete corresponding source is the matching
+in `packaging/requirements.txt`. Their complete corresponding source is the matching
 tagged release on each project's upstream repository (e.g.
 <https://github.com/doronz88/pymobiledevice3> at the bundled version). The
 TrailMate daemon source that combines with them lives in `PythonDaemon/` in this
@@ -83,7 +83,7 @@ GPL-3.0. The full per-package inventory is in
   `COPYING`/`COPYING.LESSER` are preserved.
 - **GPL-3.0-or-later** (`pymobiledevice3`, its bundled PyTCP stack —
   `pmd-pytcp`, `pmd-net-proto`, `pmd-net-addr` — and
-  `ipsw-parser`, `opack2`, `pyiosbackup`, `pygnuutils`) — the reason the aggregate is GPLv3.
+  `opack2`, `pyiosbackup`, `pygnuutils`) — the reason the aggregate is GPLv3.
 
 ## Files
 

@@ -22,7 +22,7 @@
 - macOS 26.4 (Tahoe / "26") on Apple Silicon
 - iOS 26.4 on a paired iPhone with Developer Mode enabled
 - Xcode 26.x
-- Python 3.15.2 (bundled), pymobiledevice3 11.67.2 (pinned in `packaging/build.sh`)
+- Python 3.15.3 (bundled, pinned in `packaging/build.sh`), pymobiledevice3 11.83.0 and all its dependencies (locked with hashes in `packaging/requirements.txt`)
 - Sparkle 2.9.6 and swift-argument-parser 1.8.2 (exact Swift Package pins)
 
 ## References

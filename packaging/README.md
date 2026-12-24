@@ -38,8 +38,19 @@ python-build-standalone archive is cached under `packaging/.cache/`.
 To bump Python deliberately:
 
 ```sh
-PBS_TAG=20261124 PY_VERSION=3.15.2 ./packaging/build.sh
+PBS_TAG=20261215 PY_VERSION=3.15.3 ./packaging/build.sh
 ```
+
+Every library is locked in `packaging/requirements.txt` with an exact version and
+hashes, so a build today and a build next month contain the same code. To update
+them, change `packaging/requirements.in` if needed, then:
+
+```sh
+./packaging/update-requirements.sh   # needs uv; takes the newest allowed versions
+./packaging/build.sh                 # rebuilds and refreshes THIRD-PARTY-LICENSES.md
+```
+
+Move a real iPhone with the result before you release it.
 
 Find available builds in the
 [python-build-standalone releases](https://github.com/astral-sh/python-build-standalone/releases).

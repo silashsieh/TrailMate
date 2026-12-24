@@ -6,20 +6,20 @@
 # in packaging/.cache/.
 #
 # Bump PBS_TAG / PY_VERSION when a newer python-build-standalone release ships
-# (https://github.com/astral-sh/python-build-standalone/releases). All three
-# pins below can be overridden via env vars without editing this file.
+# (https://github.com/astral-sh/python-build-standalone/releases). Both pins
+# below can be overridden via env vars without editing this file.
 #
-# PMD3_SPEC is pinned to an EXACT version on purpose: pymobiledevice3 is GPLv3
-# and a floating spec could silently pull a new transitive dep under a less
-# friendly license (see THIRD-PARTY-LICENSES.md / LICENSING.md). To upgrade,
-# bump the version here and rebuild — step 7 regenerates the license manifest
+# Every library is pinned to an exact version and hash in requirements.txt, not
+# only pymobiledevice3: the bundle that was tested is then the bundle that ships,
+# and no new transitive dep can arrive unseen under a less friendly license (see
+# THIRD-PARTY-LICENSES.md / LICENSING.md). To upgrade, edit requirements.in, run
+# update-requirements.sh, and rebuild — step 7 regenerates the license manifest
 # and warns if a new copyleft dependency entered the tree.
 
 set -euo pipefail
 
-PBS_TAG="${PBS_TAG:-20261124}"
-PY_VERSION="${PY_VERSION:-3.15.2}"
-PMD3_SPEC="${PMD3_SPEC:-pymobiledevice3==11.67.2}"
+PBS_TAG="${PBS_TAG:-20261215}"
+PY_VERSION="${PY_VERSION:-3.15.3}"
 
 ARCH_TAG="aarch64-apple-darwin"
 PBS_ASSET="cpython-${PY_VERSION}+${PBS_TAG}-${ARCH_TAG}-install_only_stripped.tar.gz"
@@ -28,6 +28,7 @@ PBS_URL="https://github.com/astral-sh/python-build-standalone/releases/download/
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/PythonResources"
 CACHE="$ROOT/packaging/.cache"
+REQUIREMENTS="$ROOT/packaging/requirements.txt"
 
 mkdir -p "$CACHE"
 
@@ -52,15 +53,16 @@ tar -xzf "$CACHE/$PBS_ASSET" -C "$OUT"   # produces $OUT/python/
 PY="$OUT/python/bin/python3"
 [ -x "$PY" ] || { echo "✗ Expected interpreter at $PY"; exit 1; }
 
-# 3. Install pmd3 into python-libs/.
+# 3. Install pmd3 and its locked dependencies into python-libs/.
 # The bundled interpreter selects compatible arm64 wheels or builds from source.
-echo "→ Installing $PMD3_SPEC"
+echo "→ Installing $(grep -c '^[^ #].*==' "$REQUIREMENTS") locked packages"
 "$PY" -m pip install \
     --target "$OUT/python-libs" \
     --no-compile \
     --upgrade \
     --quiet \
-    "$PMD3_SPEC"
+    --require-hashes \
+    --requirement "$REQUIREMENTS"
 
 # 4. Copy daemon + privileged wrapper scripts into the bundle root.
 echo "→ Copying daemon scripts"

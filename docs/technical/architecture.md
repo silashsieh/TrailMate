@@ -224,7 +224,7 @@ The engines are marked `nonisolated final class` so the simulation actor can cal
 
 ## Sidebar
 
-The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` measures its content and caps its height at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress.
+The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` measures its content and caps its height at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress. A fixed footer within that cap and a disabled menu line observe the same app-wide sleep flag. Only the device rows scroll above the footer.
 
 ## Map surface
 

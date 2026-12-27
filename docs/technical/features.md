@@ -115,7 +115,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - Standard macOS `Settings` scene (⌘, / app menu → Settings…) holding the set-and-forget
   preferences: GPS noise σ and "Restore last location on launch". Changing σ applies live to
   an active session.
-- **Power → Keep Mac awake while simulating** defaults to on. A connection, playback, recording or joystick movement keeps the Mac from going to sleep automatically, even offline. Steering counts for five seconds after the last movement. Turning this off allows idle sleep immediately across all sessions. The display can still sleep, and closing the lid or choosing Sleep still puts the Mac to sleep.
+- **Power → Keep Mac awake while simulating** defaults to on. A connection, playback, recording or joystick movement keeps the Mac from going to sleep automatically, even offline. Steering counts for five seconds after the last movement. Turning this off allows idle sleep immediately across all sessions. The Devices footer and the menu bar menu show one “Keeping Mac awake” line whenever any session holds off idle sleep. The display can still sleep, and closing the lid or choosing Sleep still puts the Mac to sleep.
 - The sidebar holds only live route/session controls. Transport mode and custom km/h stay in
   the Route section: they're per-route choices that drive the MKDirections transport type and
   cap joystick speed.

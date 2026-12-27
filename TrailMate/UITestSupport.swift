@@ -114,12 +114,12 @@ nonisolated enum UITestSupport {
         if twoDevices {
             let alpha = app.selectedSession
             alpha.deviceName = "Alpha iPhone"
-            alpha.bindConnectedForTesting(udid: "UITEST-ALPHA")
             app.addSession()
             let beta = app.selectedSession
             beta.deviceName = "Beta iPhone"
-            beta.bindConnectedForTesting(udid: "UITEST-BETA")
             Task { @MainActor in
+                await alpha.bindConnectedForTesting(udid: "UITEST-ALPHA", backend: MockSimulationBackend())
+                await beta.bindConnectedForTesting(udid: "UITEST-BETA", backend: MockSimulationBackend())
                 await alpha.loadDrawnRoute([
                     .init(latitude: 25.0339, longitude: 121.5645),
                     .init(latitude: 25.0349, longitude: 121.5655),

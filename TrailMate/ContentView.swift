@@ -120,35 +120,37 @@ private struct PinnedDevices: View {
     let maxHeight: CGFloat
     @State private var contentHeight: CGFloat = 0
 
+    private let indicatorHeight: CGFloat = 26
+    private let sleepHint: LocalizedStringKey =
+        "Only idle sleep is prevented. Closing the lid or choosing Sleep still puts your Mac to sleep."
+
     var body: some View {
+        let awake = appState.preventsIdleSleep
+        let height = contentHeight + (awake ? indicatorHeight : 0)
+        VStack(spacing: 0) {
+            deviceList
+            if awake {
+                Label("Keeping Mac awake", systemImage: "cup.and.saucer")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 25)
+                    .frame(height: indicatorHeight)
+                    .help(sleepHint)
+                    .accessibilityHint(sleepHint)
+                    .accessibilityIdentifier("devices.awake")
+            }
+        }
+        .frame(height: contentHeight > 0 ? min(height, maxHeight) : maxHeight)
+    }
+
+    private var deviceList: some View {
         List {
             Section("Devices") {
-                // The switcher: one compact row per session, tap to select which
-                // device the control surface (route/playback/joystick) + map
-                // planning target. Add Device appends a slot.
-                ForEach(appState.sessions) { session in
-                    DeviceSwitcherRow(session: session)
-                }
-                Button {
-                    appState.addSession()
-                } label: {
-                    Label("Add Device", systemImage: "plus")
-                }
-
-                // Connection controls for the *selected* session. The row above
-                // shows its status; this is the action surface.
-                if appState.connectionStatus.isConnected {
-                    Button("Disconnect") {
-                        Task { await appState.disconnect() }
-                    }
-                } else if appState.connectionStatus.isRecovering {
-                    // Auto-reconnect (epic 043): the same action surface, now
-                    // reading Cancel retry with the attempt shown beside it.
-                    ReconnectControls()
-                } else {
-                    DevicePickerArea()
-                    ConnectionButton()
-                }
+                deviceRows
+                    // Match the disclosure gutter reserved by Log below.
+                    // Inset only the contents, leaving selection full width.
+                    .padding(.leading, 9)
             }
         }
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -157,7 +159,36 @@ private struct PinnedDevices: View {
         } action: { _, height in
             contentHeight = height
         }
-        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : maxHeight)
+    }
+
+    @ViewBuilder
+    private var deviceRows: some View {
+        // The switcher: one compact row per session, tap to select which
+        // device the control surface (route/playback/joystick) + map
+        // planning target. Add Device appends a slot.
+        ForEach(appState.sessions) { session in
+            DeviceSwitcherRow(session: session)
+        }
+        Button {
+            appState.addSession()
+        } label: {
+            Label("Add Device", systemImage: "plus")
+        }
+
+        // Connection controls for the *selected* session. The row above
+        // shows its status; this is the action surface.
+        if appState.connectionStatus.isConnected {
+            Button("Disconnect") {
+                Task { await appState.disconnect() }
+            }
+        } else if appState.connectionStatus.isRecovering {
+            // Auto-reconnect (epic 043): the same action surface, now
+            // reading Cancel retry with the attempt shown beside it.
+            ReconnectControls()
+        } else {
+            DevicePickerArea()
+            ConnectionButton()
+        }
     }
 }
 

@@ -71,7 +71,7 @@ this off.
 
 ## Acceptance criteria
 
-- [ ] With no device, `pmset -g assertions` lists TrailMate's `PreventUserIdleSystemSleep` during
+- [x] With no device, `pmset -g assertions` lists TrailMate's `PreventUserIdleSystemSleep` during
       route playback, joystick movement and recording, and no longer lists it once each has stopped.
 - [x] With no device and nothing running, it is absent although the joystick is armed.
 - [ ] With a device connected it is present, as before.

@@ -60,6 +60,21 @@ struct AppStateSessionTests {
         #expect(await h.eventually { !app.preventsIdleSleep })
     }
 
+    @Test func awakeIndicatorFollowsTheLastAttachmentRegardlessOfSelection() async throws {
+        let h = try SessionWorkflowHarness()
+        let a = h.app.selectedSession
+        await a.bindConnectedForTesting(udid: "A", backend: MockSimulationBackend())
+        h.app.addSession()
+        let b = h.app.selectedSession
+        #expect(await h.eventually { h.app.preventsIdleSleep && !b.simState.preventsIdleSleep })
+        await b.bindConnectedForTesting(udid: "B", backend: MockSimulationBackend())
+        await a.disconnect()
+        #expect(await h.eventually { !a.simState.preventsIdleSleep && h.app.preventsIdleSleep })
+        await b.disconnect()
+        #expect(await h.eventually { !h.app.preventsIdleSleep })
+        await h.finish()
+    }
+
     @Test func tuningSeedsNewSessionAndFansOutLaterChanges() async throws {
         let h = try SessionWorkflowHarness()
         let a = h.app.selectedSession

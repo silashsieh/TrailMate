@@ -410,9 +410,14 @@ final class TrailMateUITests: XCTestCase {
         XCTAssertTrue(saveRoute.waitForExistence(timeout: 10))
         XCTAssertFalse(window.buttons["Disconnect"].exists)
 
+        let awake = window.staticTexts["devices.awake"]
+        XCTAssertFalse(awake.exists)
+        window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -300)
         window.buttons["Play"].click()
         XCTAssertTrue(window.buttons["Pause"].waitForExistence(timeout: 5))
+        XCTAssertTrue(awake.waitForExistence(timeout: 5))
         window.buttons["Stop"].click()
+        XCTAssertTrue(awake.waitForNonExistence(timeout: 5))
         XCTAssertTrue(window.buttons["Play"].waitForExistence(timeout: 5))
 
         saveRoute.click()
@@ -435,6 +440,29 @@ final class TrailMateUITests: XCTestCase {
     }
 
     @MainActor
+    func testOneAwakeIndicatorFollowsPowerAndLastDisconnect() {
+        app.launchArguments += ["--uitest-two-devices"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        let indicators = window.staticTexts.matching(identifier: "devices.awake")
+        let awake = indicators.firstMatch
+        XCTAssertTrue(awake.waitForExistence(timeout: 10))
+        XCTAssertEqual(indicators.count, 1)
+        let toggle = openSettings().switches["settings.keepMacAwake"]
+        toggle.click()
+        XCTAssertTrue(awake.waitForNonExistence(timeout: 5))
+        toggle.click()
+        XCTAssertTrue(awake.waitForExistence(timeout: 5))
+        app.typeKey("w", modifierFlags: .command)
+        window.buttons["Disconnect"].click()
+        XCTAssertTrue(window.buttons["Connect"].waitForExistence(timeout: 5))
+        XCTAssertTrue(awake.exists)
+        window.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Alpha iPhone")).firstMatch.click()
+        window.buttons["Disconnect"].click()
+        XCTAssertTrue(awake.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
     func testDevicesStayPinnedWhenSelectingASavedRoute() {
         app.launchArguments += ["--uitest-two-devices", "--uitest-saved-route-drag"]
         app.launch()
@@ -445,6 +473,7 @@ final class TrailMateUITests: XCTestCase {
         let position = disconnect.frame
         XCTAssertFalse(window.buttons["Play"].exists)
         let route = staticText(withValue: "Drag route A", in: window)
+        window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
         route.click()
         XCTAssertTrue(window.buttons["Play"].waitForExistence(timeout: 5))
         window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
@@ -463,11 +492,17 @@ final class TrailMateUITests: XCTestCase {
         XCTAssertTrue(window.waitForExistence(timeout: 15))
         XCTAssertLessThan(window.frame.height, 650)
         let add = window.buttons["Add Device"]
-        for _ in 0..<6 { add.click() }
         let panes = window.scrollViews
+        for _ in 0..<6 {
+            panes.element(boundBy: 0).scroll(byDeltaX: 0, deltaY: -800)
+            add.click()
+        }
         XCTAssertGreaterThanOrEqual(panes.count, 2)
         let devices = panes.element(boundBy: 0).frame
         let controls = panes.element(boundBy: 1).frame
+        let awake = window.staticTexts["devices.awake"]
+        XCTAssertTrue(awake.exists)
+        XCTAssertLessThanOrEqual(awake.frame.maxY, controls.minY + 1)
         XCTAssertLessThanOrEqual(devices.maxY, controls.minY + 1)
         XCTAssertGreaterThanOrEqual(controls.height, devices.height - 55) // toolbar
         let previous = add.frame

@@ -2,7 +2,7 @@
 type: epic
 id: 045
 title: Show a "keeping Mac awake" indicator while connected
-status: open
+status: in-progress
 milestone: v2.5.0
 issue: 73
 opened: 2026-08-18
@@ -44,12 +44,12 @@ stop running `caffeinate` themselves.
 
 ## Stories
 
-- [ ] One app-wide indicator, driven by the state [[048-wake-assertion-coverage]] publishes: a line in
+- [x] One app-wide indicator, driven by the state [[048-wake-assertion-coverage]] publishes: a line in
       the pinned Devices area ([[046-pin-sidebar-devices-section]]) with a tooltip.
 - [ ] The same words in the menu bar menu, for when the window is closed.
-- [ ] Copy that states the boundary honestly: idle sleep is held off; lid-close and manual sleep
+- [x] Copy that states the boundary honestly: idle sleep is held off; lid-close and manual sleep
       are not.
-- [ ] Localize it (en + zh-Hant, per [[015-localization]]).
+- [x] Localize it (en + zh-Hant, per [[015-localization]]).
 
 ## Open questions
 
@@ -57,6 +57,9 @@ stop running `caffeinate` themselves.
 - ~~Does it belong in the menu bar too?~~ **Resolved: yes**, as a disabled line in the menu.
 
 ## Decisions made along the way
+
+- The footer stays outside the device list and within its height limit, so it remains visible while either pane scrolls. The contents of the device rows reserve the same nine-point disclosure gutter as the lower list. The selection background still spans the row.
+- Mock attachments and offline simulation matched PID-filtered assertions. A real phone, VoiceOver and inspection of the menu item with the window closed remain manual checks.
 
 - One indicator for the app, not per device: the assertion's effect is global, so a per-session
   badge would imply a distinction that doesn't exist (from #73).
@@ -67,6 +70,6 @@ stop running `caffeinate` themselves.
 
 - [ ] With a device connected, the indicator is visible and its state matches
       `pmset -g assertions`.
-- [ ] It disappears when nothing holds the assertion any more, and while the toggle from 048 is off.
-- [ ] Multi-device: one indicator, not one per session.
-- [ ] Localized in en + zh-Hant; wording does not over-claim (no "prevents sleep" absolutes).
+- [x] It disappears when nothing holds the assertion any more, and while the toggle from 048 is off.
+- [x] Multi-device: one indicator, not one per session.
+- [x] Localized in en + zh-Hant; wording does not over-claim (no "prevents sleep" absolutes).

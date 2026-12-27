@@ -152,7 +152,7 @@ Coverage:
   controls, and ⌘W closes it; settings persistence is real — the restore-on-launch toggle is
   flipped, the app fully relaunched, the value asserted, then flipped back; the language
   picker and Wander presets get the same relaunch round-trip.
-- **Power.** Keep Mac awake defaults on and retains the off choice after relaunch.
+- **Power.** Keep Mac awake defaults on and retains the off choice after relaunch. Offline Play and Stop show and hide the indicator. Two mock attachments share a single line through a toggle change and the first disconnect.
 - **Wander modes (epic 030).** Opened via `--uitest-open-wander`: Random (the factory
   default) shows the duration presets and no spacing field; selecting Sweeping hides duration,
   reveals lane spacing at its 70 m default, keeps the shared radius, and leaves Start enabled

@@ -22,7 +22,7 @@ struct ConnectionWaitTests {
         let path = app.socketPath
         return try await offMainActor {
             try ConnectionWait(limit: limit, interval: .milliseconds(10))
-                .connect("D", using: AppClient(socketPath: path, timeouts: RunningCommandServer.clientTimeouts))
+                .connect("D", using: AppClient(socketPath: path))
         }
     }
 

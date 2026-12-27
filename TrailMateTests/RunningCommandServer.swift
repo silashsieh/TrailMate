@@ -5,10 +5,6 @@ import Foundation
 // in a private temporary directory. For testing clients of the socket.
 @MainActor
 final class RunningCommandServer {
-    // Under parallel CI load the shared queue can take longer than five
-    // seconds to schedule the server's greeting. Keep the normal reply limit.
-    nonisolated static let clientTimeouts = AppClient.Timeouts(greeting: .seconds(60))
-
     let dispatcher = FakeCommandDispatcher()
     let server: CommandServer
     let socketPath: String

@@ -13,16 +13,12 @@ struct AppClientTests {
 
     // MARK: - Against the app's server
 
-    private func perform(_ request: ClientRequest, on app: RunningCommandServer) async throws -> ClientReply {
-        try await perform(request, at: app.socketPath, timeouts: RunningCommandServer.clientTimeouts)
-    }
-
     @Test func requestReachesTheAppAndItsReplyComesBackVerbatim() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
 
-        let first = try await perform(.play(device: "DEV-1"), on: app)
-        let second = try await perform(.status, on: app)
+        let first = try await perform(.play(device: "DEV-1"), at: app.socketPath)
+        let second = try await perform(.status, at: app.socketPath)
 
         #expect(app.dispatcher.commands == [.play(udid: "DEV-1"), .status])
         #expect(first.rawLine == #"{"data":{"seq":0},"ok":true}"#)
@@ -35,7 +31,7 @@ struct AppClientTests {
         defer { app.shutDown() }
         app.dispatcher.respond = { _ in .failure(code: "not_connected", message: "device DEV-1 is not connected") }
 
-        let reply = try await perform(.play(device: "DEV-1"), on: app)
+        let reply = try await perform(.play(device: "DEV-1"), at: app.socketPath)
 
         #expect(!reply.ok)
         #expect(reply.code == "not_connected")
@@ -51,7 +47,7 @@ struct AppClientTests {
         let point = try ClientCoordinate(latitude: 25.033, longitude: 121.5654)
         let route = Array(repeating: point, count: 4095)
 
-        let reply = try await perform(.route(device: "D", through: route), on: app)
+        let reply = try await perform(.route(device: "D", through: route), at: app.socketPath)
 
         #expect(reply.rawLine == #"{"data":{"filler":"\#(filler)"},"ok":true}"#)
         guard case .route(_, let coordinates) = app.dispatcher.commands.first else {
@@ -66,7 +62,7 @@ struct AppClientTests {
         defer { app.shutDown() }
         app.dispatcher.holdDispatch = true
 
-        let reply = try await perform(.clear(device: "D"), on: app)
+        let reply = try await perform(.clear(device: "D"), at: app.socketPath)
         app.dispatcher.releaseHeldDispatches()
 
         #expect(reply.code == "timeout")
@@ -76,11 +72,11 @@ struct AppClientTests {
     @Test func manyClientsAtOnceAreAllServed() async throws {
         let app = try RunningCommandServer()
         defer { app.shutDown() }
-        let client = AppClient(socketPath: app.socketPath, timeouts: RunningCommandServer.clientTimeouts)
+        let path = app.socketPath
 
         try await withThrowingTaskGroup(of: Bool.self) { group in
             for _ in 0..<24 {
-                group.addTask { try await offMainActor { try client.perform(.status).ok } }
+                group.addTask { try await offMainActor { try AppClient(socketPath: path).perform(.status).ok } }
             }
             for try await ok in group { #expect(ok) }
         }
@@ -99,7 +95,7 @@ struct AppClientTests {
         defer { app.shutDown() }
         app.server.stop()
         await #expect(throws: ClientFailure.notRunning(path: app.socketPath)) {
-            try await perform(.status, on: app)
+            try await perform(.status, at: app.socketPath)
         }
     }
 

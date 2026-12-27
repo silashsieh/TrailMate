@@ -51,9 +51,6 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 - The UI-test runner is sandboxed and cannot clear the app's preferences. The app does it: a test
   host whose runtime root differs from the one recorded in the domain starts with an empty domain,
   while a relaunch inside one test keeps its settings.
-- Clients in the test process use `RunningCommandServer.clientTimeouts` to allow 60 seconds
-  for the server's greeting when CI queues are busy. The embedded CLI still uses five seconds.
-  The silent-peer test sets its own short deadline, and `waitIsBounded` still limits polling to one second.
 - With `-test-iterations`, the first round is far slower than an ordinary run (many tests take
   several seconds, up to 13) for a reason not yet found, and the 3-second waits in
   `CommandServerSocketTests` can expire in it. Judge flakiness by the later rounds and by

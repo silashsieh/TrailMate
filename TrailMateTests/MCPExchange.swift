@@ -19,8 +19,7 @@ final class MCPExchange: Sendable {
     init(socketPath: String = absentSocket) {
         let transcript = Transcript()
         self.transcript = transcript
-        let client = AppClient(socketPath: socketPath, timeouts: RunningCommandServer.clientTimeouts)
-        server = MCPServer(client: client, version: "9.9",
+        server = MCPServer(client: AppClient(socketPath: socketPath), version: "9.9",
                            send: { line in transcript.sent.withLock { $0.append(line) } },
                            log: { line in transcript.logged.withLock { $0.append(line) } })
     }

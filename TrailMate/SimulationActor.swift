@@ -19,8 +19,9 @@ struct SimSnapshot: Sendable {
 }
 
 // Events the actor emits back to MainActor for side effects it can't perform
-// itself — currently only "route aborted" so AppState can write a log line.
-enum SimulationEvent: Sendable {
+// itself. Only the tick that reaches the final endpoint emits a finish.
+enum SimulationEvent: Equatable, Sendable {
+    case routeFinished
     case routeAborted(distanceMeters: Double, durationSeconds: Double)
 }
 
@@ -472,6 +473,7 @@ actor SimulationActor {
         var anyContribution = false
 
         if !isScrubbing, let nv = nav.tick(dt: dt) {
+            if nav.playbackState == .idle { eventsContinuation.yield(.routeFinished) }
             // A restart-loop wrap is a deliberate teleport back to the route
             // start; the engine returns zero velocity on that tick.
             if let jump = nv.jump {

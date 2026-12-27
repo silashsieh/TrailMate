@@ -84,6 +84,10 @@ Use an isolated copy and record evidence by PID. Leave real-device and sleep che
 | L02 · Owner | Turn off Keep Mac awake in each state, close the window during playback, reopen and relaunch. | The assertion disappears immediately, playback advances at the same pace while awake, and the choice persists. | Open |
 | L03 · Owner | At normal and minimum height, scroll to Log with one session, then add enough devices to overflow the top pane. Select, right-click and remove a row. | Devices stays above the controls. Both lists scroll independently, without overlap. Selection, hover and context menus work. | Open |
 | L04 · Owner | Compare the Devices footer and the menu with the PID readings above. Check both languages, the tooltip and VoiceOver hint, then close the window while playing. | One “Keeping Mac awake” line when protected. The menu line is disabled. Both hints explain the lid and Sleep exceptions. | Open |
+| L05 · Owner | On an isolated manual build, connect a mock phone and allow notifications. Close the main window and simulate an unexpected loss. Click the alert. | Permission appears only in context. One alert names the phone. Clicking reopens the single window and selects its session. | Open |
+| L06 · Owner | Repeat with the main window active, then with only Settings visible. Try denied permission and revisit Settings. | No foreground duplicate. Settings alone permits a banner. Denial shows a System Settings link without another prompt. | Open |
+| L07 · Owner | Enable all categories. Try a failed Connect, a lost tunnel with retries, natural route completion, finite and endless loops, drift, Stop and Disconnect. | Only terminal failures notify. At most one outcome replaces a loss per phone. Only final completion and sustained drift notify for routes. | Open |
+| L08 · Owner | With an iPhone attached, sleep and wake the Mac. Check successful recovery, exhaustion and a recovery requiring authorization. | The sleep drop and every wake outcome are silent. | Open |
 
 ## Packaging and production update
 

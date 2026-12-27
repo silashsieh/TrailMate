@@ -142,6 +142,44 @@ final class TrailMateUITests: XCTestCase {
     }
 
     @MainActor
+    func testNotificationDefaultsAndOptOutSurviveRelaunch() {
+        app.launch()
+        let categories = ["lost", "reconnected", "failed", "finished", "stopped"]
+        var settings = openSettings()
+        let first = settings.switches["notifications.lost"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        settings.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -390)
+        for name in categories {
+            let toggle = settings.switches["notifications." + name]
+            XCTAssertEqual(switchValue(toggle), name == "lost" ? "1" : "0")
+            if name != "lost" { toggle.click() }
+            XCTAssertEqual(switchValue(toggle), "1")
+            toggle.click()
+            XCTAssertEqual(switchValue(toggle), "0")
+        }
+        XCTAssertFalse(settings.buttons["notifications.openSettings"].exists)
+        app.terminate()
+        app.launch()
+        settings = openSettings()
+        for name in categories {
+            XCTAssertEqual(switchValue(settings.switches["notifications." + name]), "0")
+        }
+    }
+
+    @MainActor
+    func testNotificationDenialShowsSettingsLinkAndLeavesConnectUsable() {
+        app.launchArguments += ["--uitest-mock-connection", "--uitest-notifications-denied"]
+        app.launch()
+        let settings = openSettings()
+        let link = settings.buttons["notifications.openSettings"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.isEnabled)
+        XCTAssertTrue(staticText(withValue: "Notifications are disabled in System Settings.", in: settings).exists)
+        app.typeKey("w", modifierFlags: .command)
+        connectMockDevice(in: app.windows["TrailMate"])
+    }
+
+    @MainActor
     func testSettingsTogglePersistsAcrossRelaunch() throws {
         app.launch()
         var settings = openSettings()

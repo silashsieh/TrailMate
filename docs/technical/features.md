@@ -174,6 +174,12 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - It starts and lists its tools while TrailMate is closed. A closed app, disabled AI control, a device that is not connected, or a wrong argument is a tool result marked as an error, with the next step to take.
 - Tool calls run in order, and one that is cancelled before its turn is never sent. Read-only and destructive tools are marked as such, so a client can ask before `disconnect`, `route`, and `clear`.
 
+### Local notifications
+
+Settings → Notifications controls five kinds of macOS alerts. Only **Connection lost** starts on. It covers an unexpected drop and a final alert if automatic recovery gives up or needs authorization. **Reconnected** reports a successful retry. **Connection failed** reports the final failure of a manual connection. **Route finished** covers the last leg of a route or its final loop. **Route stopped** reports an automatic stop after drifting over 200 m for 10 seconds.
+
+TrailMate asks for permission after a successful Connect or when you enable a category. If access is denied, the controls and log continue working and Settings links to System Settings. Alerts stay silent while the main window is active and visible, during sleep and its recovery, and for user actions such as Stop or Disconnect. Background use, a closed window and Settings alone can receive alerts. Each connection update replaces the previous one for that phone. Click an alert to reopen the window and select the phone or offline session if it is still available.
+
 ### Menu bar & background mode (epic 021)
 
 - A `MenuBarExtra` shows a live status summary (connected device name + connection + playback/recording) and quick actions (Pause/Resume/Stop, Disconnect, Open TrailMate, Quit), so the app stays controllable with the main window closed. The name is truncated to keep the summary compact and tracks the active session under multi-device.

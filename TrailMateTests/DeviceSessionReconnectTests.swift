@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import Testing
+import UserNotifications
 @testable import TrailMate
 
 // Epic 043 acceptance: the auto-reconnect state machine driven by a manual
@@ -20,6 +21,7 @@ struct DeviceSessionReconnectTests {
         let clock = ManualMonotonicClock()
         let simulationClock = ManualMonotonicClock()
         let attempter = FakeDeviceConnectionAttempter()
+        let center = FakeNotificationCenter()
         let app: AppState
         let a: DeviceSession
 
@@ -31,7 +33,9 @@ struct DeviceSessionReconnectTests {
                 runtimePaths: runtime.runtimePaths,
                 monotonicTime: clock.timeSource,
                 simulationMonotonicTime: simulationClock.timeSource,
-                connectionAttempter: attempter
+                connectionAttempter: attempter,
+                notifications: SessionNotifications(defaults: runtime.defaults, center: center,
+                                                    viewingMainWindow: { false })
             )
             a = app.selectedSession
             a.selectedDeviceUDID = "DEVICE-A"
@@ -86,16 +90,80 @@ struct DeviceSessionReconnectTests {
             #expect(a.connectionStatus == statusBefore)
         }
 
+        func events() async -> [SessionNotice] {
+            await app.notifications.waitForDelivery()
+            return center.messages.map(\.event)
+        }
+
         func finish() async {
             await app.prepareForQuit()
             runtime.cleanup()
         }
     }
 
+    @Test func successfulExplicitConnectIsTheFirstPromptEvenAcrossReconnects() async throws {
+        let h = try Harness()
+        h.center.status = .notDetermined
+        h.attempter.script(.fail(ConnectionAttemptFailure.authorizationRequired))
+        await h.a.connect()
+        #expect(await h.events().isEmpty)
+        #expect(h.center.requests == 0)
+        await h.connectExplicitly()
+        await h.a.disconnect()
+        await h.connectExplicitly()
+        #expect(await h.events().isEmpty)
+        #expect(h.center.requests == 1)
+        await h.finish()
+    }
+
+    @Test func onlyTheTerminalExplicitFailureNotifies() async throws {
+        let h = try Harness()
+        h.app.notifications.set(.failed, enabled: true)
+        let failure = ConnectionAttemptFailure.daemonStartFailed(
+            underlying: FakeDeviceConnectionAttempter.AttemptError(message: "no READY")
+        )
+        h.attempter.script(.fail(failure), .fail(failure), .fail(failure))
+        let connect = Task { await h.a.connect() }
+        for _ in 0..<2 {
+            #expect(await eventually { h.clock.pendingSleepCount == 1 })
+            #expect(await h.events().isEmpty)
+            h.clock.advance(by: .seconds(3))
+        }
+        await connect.value
+        #expect(await h.events() == [.failed])
+        await h.finish()
+    }
+
+    @Test(arguments: [SessionNotice.reconnected, .gaveUp, .needsAuthorization])
+    func allWakeOutcomesStaySilent(outcome: SessionNotice) async throws {
+        let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
+        await h.connectExplicitly()
+        await h.a.handleSystemSleep()
+        h.a.handleSystemWake()
+        for attempt in 1...Self.maxAttempts {
+            await h.elapseDelay()
+            await h.waitForAttempts(attempt + 1)
+            if outcome == .reconnected {
+                h.attempter.succeedInFlight(with: FakeSimulationBackend())
+                break
+            } else if outcome == .needsAuthorization {
+                h.attempter.failInFlight(ConnectionAttemptFailure.authorizationRequired)
+                break
+            } else {
+                h.attempter.failInFlight()
+            }
+        }
+        #expect(await eventually { !h.a.connectionStatus.isRecovering })
+        #expect(await h.events().isEmpty)
+        await h.finish()
+    }
+
     // MARK: - Drop → recovery
 
     @Test func armedDropReconnectsAfterFiveSecondsWithoutPromptOnTheSameActorAndCapture() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         #expect(h.a.connectionStatus == .connected)
         #expect(h.a.autoReconnectArmed)
@@ -134,6 +202,7 @@ struct DeviceSessionReconnectTests {
         #expect(await eventually { h.app.logMessages.contains { $0.contains("Reconnected on attempt 1/\(Self.maxAttempts)") } })
 
         // Quit still discards the retained capture without persisting it.
+        #expect(await h.events() == [.lost, .reconnected])
         await h.app.prepareForQuit()
         #expect(await h.a.sim.recordingStatus() == .init(isActive: false, pointCount: 0))
         #expect(h.app.recordingsLibrary.recordings.isEmpty)
@@ -171,6 +240,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func unreachableDeviceMakesExactlyTenNonOverlappingAttemptsThenSettles() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         backend.fail(.unexpectedExit(status: 7, reason: .normal))
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts))
@@ -201,6 +271,7 @@ struct DeviceSessionReconnectTests {
         await h.connectExplicitly()
         #expect(h.a.connectionStatus == .connected)
         #expect(h.a.autoReconnectArmed)
+        #expect(await h.events() == [.lost, .gaveUp])
         await h.finish()
     }
 
@@ -208,6 +279,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func explicitDisconnectNeverReconnects() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         await h.a.disconnect()
         #expect(h.a.connectionStatus == .disconnected)
@@ -216,6 +288,7 @@ struct DeviceSessionReconnectTests {
         #expect(backend.stopCount == 1)
         await h.expectNoFurtherAttempts()
         #expect(h.attempter.calls.count == 1)
+        #expect(await h.events() == [])
         await h.finish()
     }
 
@@ -265,6 +338,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func cancelDuringDelaySettlesImmediatelyAndPreventsThePendingAttempt() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         backend.fail(.tunnelDown(line: "TUNNEL_DOWN"))
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts))
@@ -283,11 +357,13 @@ struct DeviceSessionReconnectTests {
         await h.connectExplicitly()
         #expect(h.a.connectionStatus == .connected)
         #expect(h.a.autoReconnectArmed)
+        #expect(await h.events() == [.lost])
         await h.finish()
     }
 
     @Test func cancelDuringInFlightAttemptShowsCancellingThenSettlesWithoutScheduling() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         backend.fail(.tunnelDown(line: "TUNNEL_DOWN"))
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts))
@@ -308,11 +384,13 @@ struct DeviceSessionReconnectTests {
         #expect(h.clock.outstandingSleepCount == 0, "neither a delay nor another attempt is scheduled")
         await h.expectNoFurtherAttempts()
         #expect(h.attempter.calls.count == 2)
+        #expect(await h.events() == [.lost])
         await h.finish()
     }
 
     @Test func cancelledInFlightAttemptThatSucceedsConnectsButStaysDisarmed() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         backend.fail(.tunnelDown(line: "TUNNEL_DOWN"))
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts))
@@ -333,6 +411,7 @@ struct DeviceSessionReconnectTests {
         await h.waitForStatus(.error("Tunnel down"))
         await h.expectNoFurtherAttempts()
         #expect(h.attempter.calls.count == 2)
+        #expect(await h.events() == [.lost, .lost])
         await h.finish()
     }
 
@@ -340,6 +419,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func recoveryThatWouldNeedAuthorizationSettlesWithoutPrompting() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         backend.fail(.tunnelDown(line: "TUNNEL_DOWN"))
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts))
@@ -354,6 +434,7 @@ struct DeviceSessionReconnectTests {
         await h.expectNoFurtherAttempts()
         #expect(h.attempter.calls.count == 2, "authorization ends the window; it is not one of ten")
         #expect(h.app.logMessages.contains { $0.contains("press Connect to authorize") })
+        #expect(await h.events() == [.lost, .needsAuthorization])
         await h.finish()
     }
 
@@ -361,6 +442,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func sleepThenWakeRunsTheSamePolicyWithTheSameControls() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         let backend = await h.connectExplicitly()
         await h.a.sim.startRecording()
 
@@ -384,6 +466,7 @@ struct DeviceSessionReconnectTests {
         #expect(h.a.connectionStatus == .error("device unreachable"))
         #expect(await h.a.sim.recordingStatus().isActive)
         await h.expectNoFurtherAttempts()
+        #expect(await h.events() == [])
         await h.finish()
     }
 
@@ -493,6 +576,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func sessionRemovalAbandonsRecoveryAndDiscardsItsRecording() async throws {
         let h = try Harness()
+        h.app.notifications.set(.reconnected, enabled: true)
         h.app.addSession()
         let b = h.app.selectedSession
         b.selectedDeviceUDID = "DEVICE-B"
@@ -502,6 +586,7 @@ struct DeviceSessionReconnectTests {
         await h.waitForStatus(.reconnecting(attempt: 1, maxAttempts: Self.maxAttempts), of: b)
         #expect(await eventually { h.clock.pendingSleepCount == 1 })
 
+        #expect(await h.events() == [.lost])
         h.app.removeSession(b)
         #expect(await eventually { b.connectionStatus == .disconnected })
         #expect(await eventually { h.clock.outstandingSleepCount == 0 })
@@ -510,6 +595,7 @@ struct DeviceSessionReconnectTests {
         await settle()
         #expect(h.attempter.calls.count == 1)
         #expect(h.app.recordingsLibrary.recordings.isEmpty)
+        #expect(await h.events() == [.lost])
         await h.finish()
     }
 
@@ -517,6 +603,7 @@ struct DeviceSessionReconnectTests {
 
     @Test func explicitConnectRetriesOnlyDaemonStartOnTheSharedClockAndMayPrompt() async throws {
         let h = try Harness()
+        h.app.notifications.set(.failed, enabled: true)
         let backend = FakeSimulationBackend()
         h.attempter.script(
             .fail(ConnectionAttemptFailure.daemonStartFailed(
@@ -543,6 +630,7 @@ struct DeviceSessionReconnectTests {
         #expect(h.attempter.calls.count == 3)
         #expect(!h.a.autoReconnectArmed)
         #expect(h.clock.outstandingSleepCount == 0)
+        #expect(await h.events() == [.failed])
         await h.finish()
     }
 

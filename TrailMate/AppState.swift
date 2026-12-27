@@ -98,6 +98,8 @@ struct MapFocusRequest: Identifiable {
 final class AppState {
     let defaults: UserDefaults
     let runtimePaths: AppRuntimePaths
+    let notifications: SessionNotifications
+    @ObservationIgnored var showMainWindow: (() -> Void)?
     let monotonicTime: MonotonicTimeSource
     // Defaults to the same live ContinuousClock-backed source. Tests can keep
     // the simulation loops parked on a separate manual clock while advancing
@@ -277,6 +279,7 @@ final class AppState {
         monotonicTime: MonotonicTimeSource = .continuous,
         simulationMonotonicTime: MonotonicTimeSource? = nil,
         connectionAttempter: (any DeviceConnectionAttempter)? = nil,
+        notifications: SessionNotifications? = nil,
         discovery: DeviceDiscoveryService = DeviceDiscoveryService(),
         router: any RoutingService = MapKitRoutingService(),
         searchResultResolver: @escaping @MainActor (LocationSearch, MKLocalSearchCompletion) async -> CLLocationCoordinate2D? = { search, completion in
@@ -289,6 +292,7 @@ final class AppState {
     ) {
         self.defaults = defaults
         self.runtimePaths = runtimePaths
+        self.notifications = notifications ?? SessionNotifications(defaults: defaults)
         #if DEBUG
         self.monotonicTime = UITestSupport.reconnecting
             ? UITestSupport.parkedRecoveryTime : monotonicTime
@@ -321,6 +325,7 @@ final class AppState {
         // or the tuning didSets fan out. selectedSessionID isn't Optional, so it
         // must be seeded here from the session we just made.
         let first = DeviceSession(manager: self)
+        self.notifications.app = self
         self.sessions = [first]
         self.selectedSessionID = first.id
         self.commandServer = CommandServer(appState: self, socketURL: runtimePaths.aiSocketURL)
@@ -353,6 +358,7 @@ final class AppState {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.notifications.sleeping = true
                 for s in self.sessions {
                     await s.handleSystemSleep()
                 }
@@ -365,6 +371,7 @@ final class AppState {
         ) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.notifications.sleeping = false
                 for s in self.sessions {
                     s.handleSystemWake()
                 }
@@ -557,6 +564,7 @@ final class AppState {
     // sessions), then the shared broker is torn down last — the daemons'
     // QUIT/CLEAR need the tunnel still alive.
     func prepareForQuit() async {
+        notifications.stop()
         commandServer.stop()
         for s in sessions {
             await s.shutdown()

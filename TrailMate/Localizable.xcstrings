@@ -125,6 +125,26 @@
         }
       }
     },
+    "%@ disconnected unexpectedly.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的連線意外中斷。"
+          }
+        }
+      }
+    },
+    "%@ was more than 200 m off route for 10 seconds.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 偏離路線超過 200 公尺，已持續 10 秒。"
+          }
+        }
+      }
+    },
     "A status item with quick actions, so TrailMate stays controllable when the window is closed.": {
       "localizations": {
         "zh-Hant": {
@@ -325,6 +345,16 @@
         }
       }
     },
+    "Choose Connect to authorize access to %@.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請按「連線」以授權存取 %@。"
+          }
+        }
+      }
+    },
     "Clear": {
       "localizations": {
         "zh-Hant": {
@@ -415,6 +445,36 @@
         }
       }
     },
+    "Connection lost": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線中斷"
+          }
+        }
+      }
+    },
+    "Connection failed": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線失敗"
+          }
+        }
+      }
+    },
+    "Connection lost also covers retries that fail or need admin access.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動重新連線失敗或需要管理員權限時，也會收到「連線中斷」通知。"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "zh-Hant": {
@@ -451,6 +511,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "複製目前座標"
+          }
+        }
+      }
+    },
+    "Couldn’t reconnect to %@. Choose Connect to try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法重新連線至 %@。請按「連線」再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn’t connect to %@.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法連線至 %@。"
           }
         }
       }
@@ -521,6 +601,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "裝置"
+          }
+        }
+      }
+    },
+    "Device %lld": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置 %lld"
           }
         }
       }
@@ -1011,6 +1101,26 @@
         }
       }
     },
+    "Notifications": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知"
+          }
+        }
+      }
+    },
+    "Notifications are disabled in System Settings.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在「系統設定」中關閉通知。"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "zh-Hant": {
@@ -1047,6 +1157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "只會防止 Mac 因閒置而進入睡眠。闔上上蓋或選擇「睡眠」仍會讓 Mac 進入睡眠。"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟系統設定"
           }
         }
       }
@@ -1121,12 +1241,32 @@
         }
       }
     },
+    "Playback finished for %@.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的路線已播放完畢。"
+          }
+        }
+      }
+    },
     "Playback position": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "播放位置"
+          }
+        }
+      }
+    },
+    "Playback reached the end of the route.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已播放至路線終點。"
           }
         }
       }
@@ -1207,6 +1347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "連線意外中斷後自動重新連線"
+          }
+        }
+      }
+    },
+    "Reconnected": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重新連線"
           }
         }
       }
@@ -1377,12 +1527,32 @@
         }
       }
     },
+    "Route finished": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路線播放完畢"
+          }
+        }
+      }
+    },
     "Route here": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "路線至此"
+          }
+        }
+      }
+    },
+    "Route stopped": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "路線播放中止"
           }
         }
       }
@@ -1772,6 +1942,16 @@
         }
       }
     },
+    "TrailMate reconnected to %@.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TrailMate 已重新連線至 %@。"
+          }
+        }
+      }
+    },
     "Transport": {
       "localizations": {
         "zh-Hant": {
@@ -1957,6 +2137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "≈ %.1f 公里，%@（%.0f 公里/小時）"
+          }
+        }
+      }
+    },
+    "You were more than 200 m off route for 10 seconds.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏離路線超過 200 公尺，已持續 10 秒。"
           }
         }
       }

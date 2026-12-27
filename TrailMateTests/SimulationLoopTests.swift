@@ -305,6 +305,30 @@ struct SimulationLoopTests {
             #expect(Self.distanceMeters(dot, from: route[1]) < 0.05)
             #expect(CLLocationCoordinate2D.isSame(h.bridge.mapCoordinate, dot))
             #expect(h.bridge.navigationProgress == 1)
+            #expect(await h.waitForEvents(count: 1))
+            #expect(h.events.events == [.routeFinished])
+        }
+    }
+
+    @Test(arguments: [NavigationEngine.LoopMode.restart, .pingPong])
+    func onlyTheLastLoopEmitsAFinish(mode: NavigationEngine.LoopMode) async throws {
+        try await withHarness { h in
+            let origin = CLLocationCoordinate2D(latitude: 25.0, longitude: 121.5)
+            let route = Self.northRoute(from: origin, meters: 3)
+            await h.sim.loadRoute(coordinates: route, baseSpeed: 50, resetStart: true)
+            await h.sim.updateLoop(mode: mode, count: 0)
+            await h.sim.play(multiplier: 1)
+            await h.advance(by: .seconds(1))
+            await h.sim.pause()
+            await h.sim.stopPlayback()
+            #expect(h.events.events.isEmpty)
+            await h.sim.updateLoop(mode: mode, count: 2)
+            await h.sim.play(multiplier: 1)
+            await h.advance(by: .milliseconds(100))
+            #expect(h.events.events.isEmpty)
+            await h.advance(by: .seconds(1))
+            #expect(await h.waitForEvents(count: 1))
+            #expect(h.events.events == [.routeFinished])
         }
     }
 

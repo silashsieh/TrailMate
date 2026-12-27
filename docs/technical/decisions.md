@@ -107,3 +107,7 @@ the v2.1.2 bootstrap pre-release (epic 047).
 ## D14: Why separate idle sleep from App Nap?
 
 The simulation runs offline and with the window closed. App Nap can slow that work even when the user wants the Mac to sleep normally. Each session therefore holds `.userInitiated` while it has work, or `.userInitiatedAllowingIdleSystemSleep` when the user opts out of idle sleep protection. Acquiring a replacement before releasing the old token keeps App Nap disabled throughout. The joystick is always armed on one session, so only movement counts. Five seconds of grace keeps short steering taps from repeatedly changing the assertion.
+
+## D15: Why send notifications from session events?
+
+A dropped connection, Disconnect and sleep can produce the same visible state. Likewise, natural completion, drift and Stop all end playback. The owning session and simulation engine know the cause at the transition. Capturing it there lets the notification policy stay silent for intentional stops and wake retries, even after the window closes. Serializing delivery and reusing one request identifier per phone keeps an older loss from replacing a later outcome.

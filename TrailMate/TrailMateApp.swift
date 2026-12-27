@@ -80,6 +80,7 @@ private struct MainWindowConfigurator: ViewModifier {
             #endif
             delegate.appState = appState
             delegate.reopenMainWindow = { openWindow(id: "main") }
+            appState.showMainWindow = { [weak target = delegate] in target?.showMainWindow() }
             // Window present → regular activation (Dock icon + focus). Covers
             // both first launch and reopen from the menu bar.
             delegate.applyActivationPolicy(windowVisible: true)
@@ -150,12 +151,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // by SwiftUI, so without this the app could be stranded windowless (e.g. with
     // the menu bar item hidden). Same reopen dance as the menu bar's Open action.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-            reopenMainWindow?()
-        }
+        if !flag { showMainWindow() }
         return true
+    }
+
+    func showMainWindow() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        reopenMainWindow?()
+        NSApp.windows.first { $0.identifier?.rawValue == "main" }?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: - Activation policy (epic 021)

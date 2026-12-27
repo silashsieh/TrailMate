@@ -4,6 +4,7 @@
 |-----------------|-------------------------------------------------------|-------------------------------------------------------|
 |Language (host)  |Swift 6                                                |Modern concurrency, strict typing                      |
 |UI               |SwiftUI                                                |Native, fast iteration, no AppKit boilerplate          |
+|Local notifications|UserNotifications.framework                          |Native on-device delivery without push or a server      |
 |Map              |MapKit + MKDirections                                  |Free, no API key, built-in routing                     |
 |Joystick input   |GameController.framework                               |First-party, supports MFi / DualShock / Xbox / Joy-Cons|
 |IPC              |Process + pipe (stdin/stdout to the Python daemon)     |Standard, well-documented                              |

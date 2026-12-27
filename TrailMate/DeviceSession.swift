@@ -100,16 +100,17 @@ final class DeviceSession: Identifiable {
             keepMacAwake: manager.keepMacAwake
         )
 
-        // Consume simulation events (route abort) for log writes.
+        // Only the engine distinguishes a natural finish from Stop or a drift abort.
         let stream = sim.events
         simEventsTask = Task { [weak self] in
             for await event in stream {
-                guard let self else { return }
-                await MainActor.run {
-                    switch event {
-                    case .routeAborted(let meters, let seconds):
-                        self.manager.addLog("Route aborted — drifted >\(Int(meters)) m for \(Int(seconds)) s")
-                    }
+                guard let self, !Task.isCancelled else { return }
+                switch event {
+                case .routeFinished:
+                    self.manager.notifications.send(.finished, for: self)
+                case .routeAborted(let meters, let seconds):
+                    self.manager.addLog("Route aborted — drifted >\(Int(meters)) m for \(Int(seconds)) s")
+                    self.manager.notifications.send(.stopped, for: self)
                 }
             }
         }
@@ -124,6 +125,7 @@ final class DeviceSession: Identifiable {
     // session removal and app quit — disconnect() alone now leaves the engine
     // running so the red dot survives a disconnect.
     func shutdown() async {
+        simEventsTask?.cancel()
         await disconnect()
         await sim.stopEngine()
     }
@@ -195,6 +197,7 @@ final class DeviceSession: Identifiable {
         if UITestSupport.mockConnection {
             guard await commitLiveBackend(MockSimulationBackend(), udid: udid, epoch: epoch) else { return }
             autoReconnectArmed = true
+            manager.notifications.requestPermissionIfNeeded()
             manager.addLog("Connected (mock backend — UI test).")
             // Joystick arming is centralized in AppState.syncActiveJoystick()
             // (selected device only); every connect path calls it after.
@@ -215,6 +218,7 @@ final class DeviceSession: Identifiable {
                 // An explicit Connect arms recovery for everything the app
                 // loses on its own from here until an explicit Disconnect.
                 autoReconnectArmed = true
+                manager.notifications.requestPermissionIfNeeded()
                 manager.addLog("Connected — ready for commands.")
                 if simState.simulatedCoordinate == nil {
                     manager.addLog("Long-press the map to set a starting location")
@@ -233,6 +237,7 @@ final class DeviceSession: Identifiable {
                 // No tunnel for this device, or authorization declined — not a
                 // transient; stop.
                 connectionStatus = .error(error.localizedDescription)
+                manager.notifications.send(.failed, for: self, udid: udid)
                 manager.addLog("Tunnel failed: \(error.localizedDescription)")
                 return
             }
@@ -240,6 +245,7 @@ final class DeviceSession: Identifiable {
 
         guard backendEpoch == epoch else { return }
         connectionStatus = .error(lastError?.localizedDescription ?? "Connection failed")
+        manager.notifications.send(.failed, for: self, udid: udid)
         manager.addLog("Connection failed after \(Self.startupMaxAttempts) attempts.")
         // Leave the broker running — it's shared across devices.
     }
@@ -395,7 +401,7 @@ final class DeviceSession: Identifiable {
         }
     }
 
-    private func beginRecovery(udid: String, reason: String) {
+    private func beginRecovery(udid: String, reason: String, afterSleep: Bool = false) {
         let id = UUID()
         recoveryID = id
         recoveryUDID = udid
@@ -404,14 +410,14 @@ final class DeviceSession: Identifiable {
         connectionStatus = .reconnecting(attempt: 1, maxAttempts: Self.autoReconnectMaxAttempts)
         manager.addLog("Reconnecting in \(Self.autoReconnectDelay.components.seconds) s (attempt 1/\(Self.autoReconnectMaxAttempts))…")
         recoveryTask = Task { [weak self] in
-            await self?.runRecovery(id: id)
+            await self?.runRecovery(id: id, afterSleep: afterSleep)
         }
     }
 
     // The retry loop. Runs on MainActor like the rest of the session, so every
     // state transition below is ordered against Cancel retry, Disconnect, and
     // sleep; the awaits are the only places another actor can interleave.
-    private func runRecovery(id: UUID) async {
+    private func runRecovery(id: UUID, afterSleep: Bool) async {
         let maxAttempts = Self.autoReconnectMaxAttempts
         var attempt = 1
         while attempt <= maxAttempts {
@@ -451,12 +457,16 @@ final class DeviceSession: Identifiable {
                     // throwing away a connection that landed anyway.
                     manager.addLog("Reconnected on attempt \(attempt)/\(maxAttempts) — retry was cancelled, so auto-reconnect stays off until the next Connect.")
                 } else {
+                    if !afterSleep { manager.notifications.send(.reconnected, for: self, udid: udid) }
                     manager.addLog("Reconnected on attempt \(attempt)/\(maxAttempts).")
                 }
                 manager.syncActiveJoystick()
                 return
             } catch ConnectionAttemptFailure.authorizationRequired {
                 guard recoveryID == id else { return }
+                if !afterSleep && recoveryPhase != .cancelling(attempt: attempt) {
+                    manager.notifications.send(.needsAuthorization, for: self, udid: udid)
+                }
                 finishRecovery(
                     reason: ConnectionAttemptFailure.authorizationRequired.localizedDescription,
                     log: "Reconnect needs admin access — press Connect to authorize."
@@ -474,6 +484,7 @@ final class DeviceSession: Identifiable {
                 if attempt == maxAttempts {
                     // Exhaustion is not an error state of its own: it lands in
                     // the ordinary disconnected state, no final delay.
+                    if !afterSleep { manager.notifications.send(.gaveUp, for: self, udid: udid) }
                     finishRecovery(reason: reason, log: "Reconnect gave up after \(maxAttempts) attempts — press Connect to try again.")
                     return
                 }
@@ -1027,7 +1038,7 @@ final class DeviceSession: Identifiable {
         wakeRecoveryUDID = nil
         guard autoReconnectArmed, manager.autoReconnectEnabled, !udid.isEmpty else { return }
         manager.addLog("System woke — reconnecting")
-        beginRecovery(udid: udid, reason: "Disconnected during sleep")
+        beginRecovery(udid: udid, reason: "Disconnected during sleep", afterSleep: true)
     }
 
     // MARK: - Private
@@ -1057,6 +1068,9 @@ final class DeviceSession: Identifiable {
         guard liveBackendID == backendID else { return }
         manager.addLog(failure.logMessage)
         let lostUDID = connectedUDID
+        if let lostUDID {
+            manager.notifications.send(.lost, for: self, udid: lostUDID)
+        }
         // Detach this device's sim and stop the failed daemon; leave the shared
         // broker up (tunneld may re-establish the tunnel, and other devices
         // still need it). Neither stops the local actor or its recording.

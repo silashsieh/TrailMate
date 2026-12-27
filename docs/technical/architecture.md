@@ -13,6 +13,9 @@ TrailMate/
 ├── TrailMate/                         # Swift sources (flat layout)
 │   ├── TrailMateApp.swift             # @main entry point; Window + Settings + MenuBarExtra scenes, AppDelegate
 │   ├── AppState.swift                 # device MANAGER (@Observable): owns N DeviceSessions + selected one, app-global tuning/libraries, AI dispatch
+│   ├── SessionNotifications.swift     # notification policy, preferences and ordered local delivery
+│   ├── SessionNotice.swift            # session events, categories and localized message text
+│   ├── LocalNotificationCenter.swift  # injectable interface and UserNotifications delegate
 │   ├── DeviceSession.swift            # per-device unit: connection lifecycle, its SimulationActor + bridge + DaemonBridge, route/playback state
 │   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + MapArea
 │   ├── MapArea.swift                  # the map with its joystick, keys and draw mode; builds the MapScene
@@ -222,9 +225,15 @@ Daemon stdin writes go through a serialized, failure-aware path with SIGPIPE pro
 
 The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz, because each one re-evaluates the SwiftUI views that show the position or the progress. A playback state that changed inside a tick, and the last position when motion stops, are published without the throttle. The map dot has its own path (see [Map surface](#map-surface)). The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
 
+## Local notifications
+
+`AppState` owns `SessionNotifications` on the main actor. A connection event comes from the live backend identity check or a final outcome in `DeviceSession`. Each retry window knows whether it began after wake. `SimulationActor` emits a finish only on a tick that plays the final leg. The separate drift event also writes to the log. No observer derives notifications from playback progress or disconnected state.
+
+Delivery through `LocalNotificationCenter` is serialized so the most recent outcome wins. A connection request uses the phone UDID as its replacement key. Route events have unique request IDs. A notification carries the session UUID and, when attached, the phone UDID. Clicks reopen the single main scene and follow the phone across slots. An offline event selects its original session. A stale alert leaves the selection alone if its target is gone. The delegate rechecks foreground visibility at presentation. Settings reads permission on appearance and activation without requesting it. Automated hosts substitute a center that cannot prompt.
+
 ## Sidebar
 
-The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` measures the bottom of the last control relative to the top inset, since the native list reports at least its viewport height even after rows disappear. While scrolled it holds its maximum height. The cap is set at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress. A fixed footer within that cap and a disabled menu line observe the same app-wide sleep flag. Only the device rows scroll above the footer.
+The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` adds the scroll offset to the bottom of the last control to measure its position in the content, since the native list reports at least its viewport height even after rows disappear. While scrolled it holds its maximum height. The cap is set at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress. A fixed footer within that cap and a disabled menu line observe the same app-wide sleep flag. Only the device rows scroll above the footer.
 
 ## Map surface
 

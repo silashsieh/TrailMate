@@ -82,6 +82,7 @@ nonisolated enum ExitReason: Equatable, Sendable {
 @Observable
 @MainActor
 final class SimulationStateBridge {
+    var preventsIdleSleep = false
     private let defaults: UserDefaults
 
     var simulatedCoordinate: CLLocationCoordinate2D?

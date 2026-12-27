@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import Testing
+import Synchronization
 @testable import TrailMate
 
 // Epic 033 (WP8): the simulation loop's idle, cadence, deviation, and abort
@@ -449,6 +450,77 @@ struct SimulationLoopTests {
         }
     }
 
+    @Test func activityTracksWorkAndSwapsBeforeRelease() async throws {
+        try await withHarness { h in
+            let start = CLLocationCoordinate2D(latitude: 25, longitude: 121)
+            await h.sim.loadRoute(coordinates: Self.northRoute(from: start, meters: 10), baseSpeed: 10, resetStart: true)
+            await h.sim.play(multiplier: 1)
+            await h.advance(by: .milliseconds(500))
+            await h.flushBridge()
+            #expect(h.bridge.preventsIdleSleep)
+            #expect(h.activities == [.userInitiated])
+            await h.sim.setKeepMacAwake(false)
+            await h.flushBridge()
+            #expect(!h.bridge.preventsIdleSleep)
+            #expect(h.activities == [.userInitiated, .userInitiatedAllowingIdleSystemSleep, nil])
+            await h.sim.pause()
+            #expect(h.activities.suffix(2) == [nil, nil])
+            await h.sim.resume(multiplier: 1)
+            await h.sim.setKeepMacAwake(true)
+            #expect(h.activities.suffix(3) == [.userInitiatedAllowingIdleSystemSleep, .userInitiated, nil])
+            await h.advance(by: .seconds(1))
+            await h.flushBridge()
+            #expect(!h.bridge.preventsIdleSleep)
+            #expect(h.activities.count == 8)
+            await h.sim.play(multiplier: 1)
+            await h.sim.stopPlayback()
+            #expect(h.activities.suffix(2) == [.userInitiated, nil])
+        }
+    }
+
+    @Test func overlappingWorkUsesOneTokenUntilTheLastReasonEnds() async throws {
+        try await withHarness { h in
+            await h.sim.attach(backend: MockSimulationBackend())
+            #expect(h.activities == [.userInitiated])
+            await h.sim.startRecording()
+            await h.sim.detach()
+            #expect(h.activities == [.userInitiated])
+            _ = await h.sim.stopRecording()
+            #expect(h.activities == [.userInitiated, nil])
+            await h.sim.startRecording()
+            await h.sim.attach(backend: MockSimulationBackend())
+            await h.sim.discardRecording()
+            #expect(h.activities == [.userInitiated, nil, .userInitiated])
+            await h.sim.stopEngine()
+            await h.flushBridge()
+            #expect(!h.bridge.preventsIdleSleep)
+            #expect(h.activities == [.userInitiated, nil, .userInitiated, nil])
+        }
+    }
+
+    @Test func onlyActualSteeringHoldsForFiveSecondsFromLastMotion() async throws {
+        try await withHarness { h in
+            await h.sim.startJoystick(baseSpeed: 5)
+            await h.sim.updateStickInput(x: 1, y: 0)
+            await h.advance(by: .seconds(1)) // no position yet
+            await h.sim.updateStickInput(x: 0.01, y: 0)
+            await h.sim.teleport(to: .init(latitude: 25, longitude: 121))
+            await h.advance(by: .seconds(1))
+            #expect(h.activities.isEmpty)
+            for _ in 0..<2 {
+                await h.sim.updateStickInput(x: 1, y: 0)
+                await h.advance(by: .milliseconds(200))
+                await h.sim.updateStickInput(x: 0, y: 0)
+                await h.advance(by: .milliseconds(4900))
+                #expect(h.activities == [.userInitiated])
+            }
+            await h.advance(by: .milliseconds(100))
+            await h.flushBridge()
+            #expect(h.activities == [.userInitiated, nil])
+            #expect(!h.bridge.preventsIdleSleep)
+        }
+    }
+
     // MARK: - Harness
 
     // Records every hot-path push to the "device" with the manual-clock time it
@@ -517,6 +589,11 @@ struct SimulationLoopTests {
 
     @MainActor
     final class Harness {
+        nonisolated final class ActivityLog: Sendable {
+            let values = Mutex<[ProcessInfo.ActivityOptions?]>([])
+        }
+        private let calls = ActivityLog()
+        var activities: [ProcessInfo.ActivityOptions?] { calls.values.withLock { $0 } }
         let runtime: IsolatedTestRuntime
         let clock: ManualMonotonicClock
         let bridge: SimulationStateBridge
@@ -544,6 +621,10 @@ struct SimulationLoopTests {
                 bridge: bridge,
                 monotonicTime: clock.timeSource,
                 timing: timing,
+                activity: SimulationActivity { [calls] options in
+                    calls.values.withLock { $0.append(options) }
+                    return { calls.values.withLock { $0.append(nil) } }
+                },
                 snapshotObserver: { snapshot in snapshots.record(snapshot, at: clock.now) }
             )
             let stream = sim.events

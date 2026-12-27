@@ -95,7 +95,10 @@ final class DeviceSession: Identifiable {
     init(manager: AppState) {
         self.manager = manager
         self.simState = SimulationStateBridge(defaults: manager.defaults)
-        self.sim = SimulationActor(bridge: simState, monotonicTime: manager.simulationMonotonicTime)
+        self.sim = SimulationActor(
+            bridge: simState, monotonicTime: manager.simulationMonotonicTime,
+            keepMacAwake: manager.keepMacAwake
+        )
 
         // Consume simulation events (route abort) for log writes.
         let stream = sim.events

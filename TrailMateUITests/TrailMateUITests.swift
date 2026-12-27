@@ -129,6 +129,19 @@ final class TrailMateUITests: XCTestCase {
     }
 
     @MainActor
+    func testKeepMacAwakeDefaultsOnAndPersistsAcrossRelaunch() {
+        app.launch()
+        let toggle = openSettings().switches["settings.keepMacAwake"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(switchValue(toggle), "1")
+        toggle.click()
+        XCTAssertEqual(switchValue(toggle), "0")
+        app.terminate()
+        app.launch()
+        XCTAssertEqual(switchValue(openSettings().switches["settings.keepMacAwake"]), "0")
+    }
+
+    @MainActor
     func testSettingsTogglePersistsAcrossRelaunch() throws {
         app.launch()
         var settings = openSettings()

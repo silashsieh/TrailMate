@@ -63,6 +63,11 @@ nonisolated enum UITestSupport {
     // prompt (see docs/project-plan/testing.md).
     static let mockConnection = ProcessInfo.processInfo.arguments.contains("--uitest-mock-connection")
 
+    // Only for a separately launched, isolated hands-on check with a mock phone.
+    // Neither XCTest suite opts into system assertions or notification prompts.
+    static let manualSystemServices = mockConnection
+        && ProcessInfo.processInfo.arguments.contains("--manual-system-services")
+
     // Opens the Wander sheet at launch (with a synthetic center) so the
     // persistence test doesn't depend on the map long-press flow, which is
     // flaky under XCUITest's alert-interruption handling on CI.

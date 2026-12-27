@@ -115,6 +115,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - Standard macOS `Settings` scene (⌘, / app menu → Settings…) holding the set-and-forget
   preferences: GPS noise σ and "Restore last location on launch". Changing σ applies live to
   an active session.
+- **Power → Keep Mac awake while simulating** defaults to on. A connection, playback, recording or joystick movement keeps the Mac from going to sleep automatically, even offline. Steering counts for five seconds after the last movement. Turning this off allows idle sleep immediately across all sessions. The display can still sleep, and closing the lid or choosing Sleep still puts the Mac to sleep.
 - The sidebar holds only live route/session controls. Transport mode and custom km/h stay in
   the Route section: they're per-route choices that drive the MKDirections transport type and
   cap joystick speed.
@@ -176,7 +177,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 ### Menu bar & background mode (epic 021)
 
 - A `MenuBarExtra` shows a live status summary (connected device name + connection + playback/recording) and quick actions (Pause/Resume/Stop, Disconnect, Open TrailMate, Quit), so the app stays controllable with the main window closed. The name is truncated to keep the summary compact and tracks the active session under multi-device.
-- Closing the main window keeps the app — and the simulation + AI socket — alive: `applicationShouldTerminateAfterLastWindowClosed = false`, a single reopenable `Window(id:"main")`, and a dynamic activation policy (`.regular` with a window, `.accessory` when closed, configurable via a Dock toggle, with a guard so the app can never be left both icon-less and window-less). The App Nap activity token is connection-scoped, so a windowless app keeps simulating.
+- Closing the main window keeps the app — and the simulation + AI socket — alive: `applicationShouldTerminateAfterLastWindowClosed = false`, a single reopenable `Window(id:"main")`, and a dynamic activation policy (`.regular` with a window, `.accessory` when closed, configurable via a Dock toggle, with a guard so the app can never be left both icon-less and window-less). Active sessions keep simulating with the window closed.
 
 ### Localization
 

@@ -109,6 +109,7 @@ changes only Markdown files or files under `docs/`:
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
 | `RecordingCaptureTests`, `RecordingsLibraryTests`, `RecordingLifecycleTests` | Per-session clean-point capture and monotonic timestamps, temporary-root GPX/index lifecycle, two-device isolation, selected-only visibility, explicit Stop persistence, and quit/removal discard. |
+| `SimulationLoopTests`, `AppStateSessionTests` | Activity acquisition and release order, overlapping work, actual movement and five seconds of grace, preference fan-out, session removal and quit. A fake provider replaces system activities in both automated suites. |
 | `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
 | `SimulationStateBridgeTests` | Applying the same snapshot twice notifies nobody; moving the map dot wakes only readers of `mapCoordinate`. |
 | `NavigationEngineDegenerateRouteTests` | Empty, one-point and zero-length routes load safely and never play. |
@@ -151,6 +152,7 @@ Coverage:
   controls, and ⌘W closes it; settings persistence is real — the restore-on-launch toggle is
   flipped, the app fully relaunched, the value asserted, then flipped back; the language
   picker and Wander presets get the same relaunch round-trip.
+- **Power.** Keep Mac awake defaults on and retains the off choice after relaunch.
 - **Wander modes (epic 030).** Opened via `--uitest-open-wander`: Random (the factory
   default) shows the duration presets and no spacing field; selecting Sweeping hides duration,
   reveals lane spacing at its 70 m default, keeps the shared radius, and leaves Start enabled
@@ -206,6 +208,8 @@ beside a personal TrailMate instance.
 
 Query gotcha for future tests: SwiftUI exposes sidebar headers/buttons as accessibility
 *labels* but Form/row `Text`s as *values* — match the latter with a `value ==` predicate.
+
+For hands-on power checks only, add `--manual-system-services` to an isolated DEBUG launch with `--uitest --uitest-mock-connection`, the two explicit test environment variables and a dedicated fixed suite. This opts into real system activities. Filter `pmset -g assertions` by the isolated app PID. Keep this flag out of XCTest.
 
 ## CPU gate (map work)
 

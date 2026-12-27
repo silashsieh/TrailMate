@@ -153,6 +153,20 @@ final class AppState {
         didSet { pushLoopConfig() }
     }
 
+    var preventsIdleSleep: Bool {
+        sessions.contains { $0.simState.preventsIdleSleep }
+    }
+
+    var keepMacAwake: Bool {
+        didSet {
+            guard oldValue != keepMacAwake else { return }
+            defaults.set(keepMacAwake, forKey: "keepMacAwake")
+            for session in sessions {
+                Task { await session.sim.setKeepMacAwake(keepMacAwake) }
+            }
+        }
+    }
+
     // Realism
     var noiseSigmaMeters: Double = 5.0 {
         didSet {
@@ -295,6 +309,7 @@ final class AppState {
         self.savedRoutes = SavedRoutesStore(baseURL: runtimePaths.savedRoutesDirectory)
         self.savedWaypointsStore = SavedWaypointsStore(defaults: defaults)
         self.restoreLastSimulatedLocation = SimulatedPositionPersistence.restoreOnLaunch(in: defaults)
+        self.keepMacAwake = defaults.object(forKey: "keepMacAwake") as? Bool ?? true
         self.aiControlEnabled = defaults.bool(forKey: "aiControlEnabled")
         // Absent key = on: the policy is the default, and a never-written
         // UserDefaults.bool would silently read as off.

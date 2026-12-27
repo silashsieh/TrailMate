@@ -785,6 +785,16 @@
         }
       }
     },
+    "Keep Mac awake while simulating": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模擬時讓 Mac 保持喚醒"
+          }
+        }
+      }
+    },
     "Lane spacing": {
       "localizations": {
         "zh-Hant": {
@@ -1117,6 +1127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放路線中 — %d%%"
+          }
+        }
+      }
+    },
+    "Power": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "電源"
           }
         }
       }

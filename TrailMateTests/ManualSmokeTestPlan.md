@@ -74,6 +74,15 @@ The map was rebuilt on `MKMapView` ([epic 037](../docs/project-plan/epics/037-mk
 
 Ask the reporter of #87 to confirm the fix on the release build. The report names neither the window size nor the macOS version.
 
+## Long sessions
+
+Use an isolated copy and record evidence by PID. Leave real-device and sleep checks open until an owner can run them.
+
+| ID / owner | Steps | Expected result | Status · time · evidence |
+|---|---|---|---|
+| L01 · Owner | Filter `pmset -g assertions` by PID offline at rest, during Play, Pause, Resume, Stop, completion, recording and steering. Repeat connected and with two sessions. | `PreventUserIdleSystemSleep` for each working session. Only steering has a five-second release delay. Stopping one leaves the other protected. | Open |
+| L02 · Owner | Turn off Keep Mac awake in each state, close the window during playback, reopen and relaunch. | The assertion disappears immediately, playback advances at the same pace while awake, and the choice persists. | Open |
+
 ## Packaging and production update
 
 These rows require release credentials and the final candidate; an ad-hoc copy cannot pass them. Record workflow URL/run ID and artifact hashes.

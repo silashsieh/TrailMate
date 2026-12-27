@@ -77,6 +77,11 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Power") {
+                Toggle("Keep Mac awake while simulating", isOn: $appState.keepMacAwake)
+                    .accessibilityIdentifier("settings.keepMacAwake")
+            }
+
             Section("Menu Bar") {
                 Toggle("Show menu bar item", isOn: $showMenuBarItem)
                     .accessibilityIdentifier("settings.menuBar.show")

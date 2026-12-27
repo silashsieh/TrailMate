@@ -39,6 +39,27 @@ struct AppStateSessionTests {
         await h.finish()
     }
 
+    @Test func sleepPolicyCoversEverySessionAndSurvivesSelectionAndRemoval() async throws {
+        let h = try SessionWorkflowHarness()
+        let app = h.app
+        let a = app.selectedSession
+        #expect(app.keepMacAwake)
+        #expect(!app.preventsIdleSleep)
+        await a.sim.startRecording()
+        app.keepMacAwake = false
+        app.addSession()
+        let b = app.selectedSession
+        await b.sim.startRecording()
+        #expect(await h.eventually { a.simState.isRecording && b.simState.isRecording && !app.preventsIdleSleep })
+        #expect(!app.defaults.bool(forKey: "keepMacAwake"))
+        app.keepMacAwake = true
+        #expect(await h.eventually { a.simState.preventsIdleSleep && b.simState.preventsIdleSleep })
+        app.removeSession(b)
+        #expect(await h.eventually { !b.simState.preventsIdleSleep && app.preventsIdleSleep })
+        await h.finish()
+        #expect(await h.eventually { !app.preventsIdleSleep })
+    }
+
     @Test func tuningSeedsNewSessionAndFansOutLaterChanges() async throws {
         let h = try SessionWorkflowHarness()
         let a = h.app.selectedSession

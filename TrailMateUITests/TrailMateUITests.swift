@@ -533,6 +533,11 @@ final class TrailMateUITests: XCTestCase {
         XCTAssertTrue(empty.waitForNonExistence(timeout: 5))
         let single = controls.frame.minY
         XCTAssertLessThan(single, connected - 20)
+        let devices = window.scrollViews.element(boundBy: 0)
+        for delta in [-120.0, 120.0] {
+            devices.scroll(byDeltaX: 0, deltaY: delta)
+            XCTAssertEqual(controls.frame.minY, single, accuracy: 1)
+        }
         XCTAssertLessThan(awake.frame.minY - window.buttons["Disconnect"].frame.maxY, 30)
         window.buttons["Disconnect"].click()
         XCTAssertTrue(awake.waitForNonExistence(timeout: 5))

@@ -119,7 +119,7 @@ private struct PinnedDevices: View {
     @Environment(AppState.self) private var appState
     let maxHeight: CGFloat
     @State private var lastRowBottom: CGFloat = 0
-    @State private var topInset: CGFloat?
+    @State private var scrollOffset: CGFloat = 0
 
     private let indicatorHeight: CGFloat = 26
     private let sleepHint: LocalizedStringKey =
@@ -129,9 +129,9 @@ private struct PinnedDevices: View {
         let awake = appState.preventsIdleSleep
         // A native list reports at least its viewport height, even when
         // Connect has just replaced a tall picker with a single button.
-        // Measure the last control plus its bottom inset instead. While the
-        // list scrolls its last row moves, but the pane stays at its cap.
-        let height = lastRowBottom - (topInset ?? 0) + 12 + (awake ? indicatorHeight : 0)
+        // Measure the last control plus its bottom inset. Convert to content
+        // coordinates so the toolbar, scrolling and rubber-band motion cancel.
+        let height = lastRowBottom + scrollOffset + 12 + (awake ? indicatorHeight : 0)
         VStack(spacing: 0) {
             deviceList
             if awake {
@@ -147,7 +147,7 @@ private struct PinnedDevices: View {
             }
         }
         .coordinateSpace(name: "devicePane")
-        .frame(height: topInset == nil || lastRowBottom <= 0 ? maxHeight : min(height, maxHeight))
+        .frame(height: lastRowBottom <= 0 ? maxHeight : min(height, maxHeight))
     }
 
     private var deviceList: some View {
@@ -159,12 +159,8 @@ private struct PinnedDevices: View {
                     .padding(.leading, 9)
             }
         }
-        .onScrollGeometryChange(for: CGFloat?.self) { geometry in
-            // The row includes the toolbar inset. The pane starts below it.
-            let inset = geometry.contentInsets.top
-            return geometry.contentOffset.y + inset > 0.5 ? nil : inset
-        } action: { _, value in
-            topInset = value
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
+            scrollOffset = offset
         }
     }
 

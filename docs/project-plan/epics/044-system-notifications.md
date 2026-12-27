@@ -66,8 +66,8 @@ without becoming noisy when the app is right there in front of them.
 - **Giving up counts as "Connection lost", not as a separate reconnect result** (2026-12-28). It means
   the device is no longer simulated, so it belongs to the category that is on by default.
 - **Recovery after sleep stays silent to the end** (2026-12-28), including when it gives up.
-- **Permission is asked for in context**, after the first successful Connect or when a toggle is
-  turned on, not at launch (2026-12-28).
+- **Permission is asked for in context** (2026-12-28). A successful Connect can prompt only
+  with at least one category enabled. Turning a category on later can still trigger the first prompt.
 
 ## Bugs / follow-ups found while building
 

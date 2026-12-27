@@ -70,7 +70,7 @@ final class SessionNotifications {
     }
 
     func requestPermissionIfNeeded() {
-        guard !requested else { return }
+        guard !requested, !enabled.isEmpty else { return }
         requested = true
         enqueue { service in
             guard await service.authorization() == .notDetermined, !service.stopped else { return }

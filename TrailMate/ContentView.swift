@@ -118,7 +118,8 @@ private struct SidebarView: View {
 private struct PinnedDevices: View {
     @Environment(AppState.self) private var appState
     let maxHeight: CGFloat
-    @State private var contentHeight: CGFloat = 0
+    @State private var lastRowBottom: CGFloat = 0
+    @State private var topInset: CGFloat?
 
     private let indicatorHeight: CGFloat = 26
     private let sleepHint: LocalizedStringKey =
@@ -126,7 +127,11 @@ private struct PinnedDevices: View {
 
     var body: some View {
         let awake = appState.preventsIdleSleep
-        let height = contentHeight + (awake ? indicatorHeight : 0)
+        // A native list reports at least its viewport height, even when
+        // Connect has just replaced a tall picker with a single button.
+        // Measure the last control plus its bottom inset instead. While the
+        // list scrolls its last row moves, but the pane stays at its cap.
+        let height = lastRowBottom - (topInset ?? 0) + 12 + (awake ? indicatorHeight : 0)
         VStack(spacing: 0) {
             deviceList
             if awake {
@@ -141,7 +146,8 @@ private struct PinnedDevices: View {
                     .accessibilityIdentifier("devices.awake")
             }
         }
-        .frame(height: contentHeight > 0 ? min(height, maxHeight) : maxHeight)
+        .coordinateSpace(name: "devicePane")
+        .frame(height: topInset == nil || lastRowBottom <= 0 ? maxHeight : min(height, maxHeight))
     }
 
     private var deviceList: some View {
@@ -153,11 +159,12 @@ private struct PinnedDevices: View {
                     .padding(.leading, 9)
             }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            // GeometryReader already excludes the toolbar inset.
-            geometry.contentSize.height + geometry.contentInsets.bottom
-        } action: { _, height in
-            contentHeight = height
+        .onScrollGeometryChange(for: CGFloat?.self) { geometry in
+            // The row includes the toolbar inset. The pane starts below it.
+            let inset = geometry.contentInsets.top
+            return geometry.contentOffset.y + inset > 0.5 ? nil : inset
+        } action: { _, value in
+            topInset = value
         }
     }
 
@@ -177,6 +184,19 @@ private struct PinnedDevices: View {
 
         // Connection controls for the *selected* session. The row above
         // shows its status; this is the action surface.
+        if !appState.connectionStatus.isConnected && !appState.connectionStatus.isRecovering {
+            DevicePickerArea()
+        }
+        lastControl
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .named("devicePane")).maxY
+            } action: { bottom in
+                lastRowBottom = bottom
+            }
+    }
+
+    @ViewBuilder
+    private var lastControl: some View {
         if appState.connectionStatus.isConnected {
             Button("Disconnect") {
                 Task { await appState.disconnect() }
@@ -186,7 +206,6 @@ private struct PinnedDevices: View {
             // reading Cancel retry with the attempt shown beside it.
             ReconnectControls()
         } else {
-            DevicePickerArea()
             ConnectionButton()
         }
     }

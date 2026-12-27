@@ -790,7 +790,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "模擬時讓 Mac 保持喚醒"
+            "value": "模擬時維持 Mac 喚醒"
           }
         }
       }
@@ -800,7 +800,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "讓 Mac 保持喚醒"
+            "value": "維持 Mac 喚醒中"
           }
         }
       }
@@ -1046,7 +1046,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只會防止 Mac 因閒置而進入睡眠。闔上螢幕或選擇「睡眠」仍會讓 Mac 進入睡眠。"
+            "value": "只會防止 Mac 因閒置而進入睡眠。闔上上蓋或選擇「睡眠」仍會讓 Mac 進入睡眠。"
           }
         }
       }

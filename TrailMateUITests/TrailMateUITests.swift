@@ -513,6 +513,33 @@ final class TrailMateUITests: XCTestCase {
     }
 
     @MainActor
+    func testDevicePaneShrinksOnConnectAndRemovalAndGrowsOnDisconnect() {
+        app.launchArguments += ["--uitest-mock-connection"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        window.buttons["Add Device"].click()
+        let controls = window.scrollViews.element(boundBy: 1)
+        let before = controls.frame.minY
+        connectMockDevice(in: window)
+        let awake = window.staticTexts["devices.awake"]
+        XCTAssertTrue(awake.waitForExistence(timeout: 5))
+        let connected = controls.frame.minY
+        XCTAssertLessThan(connected, before - 15)
+        XCTAssertLessThan(awake.frame.minY - window.buttons["Disconnect"].frame.maxY, 30)
+        let empty = window.buttons.containing(NSPredicate(format: "label CONTAINS %@", "No device")).firstMatch
+        empty.rightClick()
+        app.menuItems["Remove"].click()
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 5))
+        let single = controls.frame.minY
+        XCTAssertLessThan(single, connected - 20)
+        XCTAssertLessThan(awake.frame.minY - window.buttons["Disconnect"].frame.maxY, 30)
+        window.buttons["Disconnect"].click()
+        XCTAssertTrue(awake.waitForNonExistence(timeout: 5))
+        XCTAssertGreaterThan(controls.frame.minY, single + 15)
+    }
+
+    @MainActor
     func testAddingAndRemovingADeviceFromThePinnedList() {
         app.launchArguments += ["--uitest-two-devices"]
         app.launch()

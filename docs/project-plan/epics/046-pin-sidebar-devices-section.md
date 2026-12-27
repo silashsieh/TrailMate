@@ -61,6 +61,8 @@ so which device is selected and how its connection is doing is always visible.
 
 ## Bugs / follow-ups found while building
 
+- The native list kept the previous height when Connect removed the picker. Measure the last control, excluding the toolbar inset, so the pane can shrink again after connection, recovery or removal.
+
 ## Acceptance criteria
 
 - [x] Scrolling the sidebar to the bottom keeps the Devices section and connection status

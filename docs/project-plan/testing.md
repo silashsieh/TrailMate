@@ -128,7 +128,7 @@ changes only Markdown files or files under `docs/`:
 section and (untouched against a real device — it raises an admin dialog) Connect button.
 Coverage:
 
-- **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app.
+- **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app. The height shrinks on Connect and removal, then grows again on Disconnect.
 - **Sidebar log (epic 025).** The Log section exists; forced open via `--uitest-expand-log`
   it shows the View Full Log button. A separate test drives the real disclosure (the
   sidebar's only disclosure triangle — the label text isn't the toggle) to expand/collapse

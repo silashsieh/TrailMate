@@ -2,11 +2,11 @@
 type: epic
 id: 039
 title: Fix saved-items drag-reorder (flicker + snap-back)
-status: in-progress
+status: done
 milestone: v2.3.0
 issue: 68
 opened: 2026-06-24
-shipped:
+shipped: 2026-10-29
 tags: [bug, ui, library]
 ---
 
@@ -116,6 +116,9 @@ category round-trips, and app relaunch.
   `press(forDuration:thenDragTo:)`, assert accessibility order and relaunch order, and assert the
   selected coordinate/loaded route did not change. If AppKit exposes no stable insertion target,
   execute that same matrix manually for disconnected-idle and active-simulation states.
+- **Closed as done by the owner (2026-12-28),** who uses v2.4.1 and accepted this part of v2.3.0.
+  Boxes still open below were not confirmed one by one: the full drag matrix (every section and
+  category, during a simulation, after a relaunch). A problem there is a new epic.
 
 ## Bugs / follow-ups found while building
 

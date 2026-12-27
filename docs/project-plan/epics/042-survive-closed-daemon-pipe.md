@@ -2,11 +2,11 @@
 type: epic
 id: 042
 title: Survive a closed daemon pipe — turn SIGPIPE into a recoverable disconnect
-status: in-progress
+status: done
 milestone: v2.3.0
 issue: 75
 opened: 2026-08-18
-shipped:
+shipped: 2026-10-29
 tags: [bug, connection, robustness, daemon]
 ---
 
@@ -89,6 +89,9 @@ alive** — menu bar, other sessions, and the command socket unaffected.
   lock-backed gate publishes exactly one loss event across EPIPE, EOF, daemon exit, and
   `TUNNEL_DOWN`. The session detaches only its own backend and retains local simulation and
   recording; automatic retry remains [[043-auto-reconnect]].
+- **Closed as done by the owner (2026-12-28),** who uses v2.4.1 and accepted this part of v2.3.0.
+  Boxes still open below were not confirmed one by one: unplugging one of several connected
+  devices, with the unified log checked. A problem there is a new epic.
 
 ## Bugs / follow-ups found while building
 

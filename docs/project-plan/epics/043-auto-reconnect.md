@@ -2,11 +2,11 @@
 type: epic
 id: 043
 title: Automatically retry the connection after an abnormal disconnect
-status: in-progress
+status: done
 milestone: v2.3.0
 issue: 72
 opened: 2026-08-18
-shipped:
+shipped: 2026-10-29
 tags: [connection, ux]
 ---
 
@@ -196,6 +196,9 @@ Disconnect never reconnects, and a re-authorization is never forced silently.
   control area, the map hint, the menu bar) reads the same `recoveryText`. AI `STATUS` reports
   `state: "reconnecting"` / `"cancelling"` plus `attempt`/`maxAttempts`; an explicit Connect (GUI
   or `CONNECT <udid>`) while a window is open is a no-op, because the window owns the controls.
+- **Closed as done by the owner (2026-12-28),** who uses v2.4.1 and accepted this part of v2.3.0.
+  Boxes still open below were not confirmed one by one: the full matrix of retries, cancelling,
+  sleep and wake. A problem there is a new epic.
 
 ## Bugs / follow-ups found while building
 

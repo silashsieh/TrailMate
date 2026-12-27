@@ -2,11 +2,11 @@
 type: epic
 id: 040
 title: Isolate recording per session — fix shared-recorder mixed traces
-status: open
+status: done
 milestone: v2.3.0
 issue:
 opened: 2026-07-10
-shipped:
+shipped: 2026-10-29
 tags: [recording, multi-device, bug]
 ---
 
@@ -117,6 +117,9 @@ session's capture, but deliberately hides its recording state until the user swi
 - **Recording visibility follows selection (2026-09-03, owner's call).** Switching sessions does
   not stop the prior session's recording, but its recording state becomes invisible until that
   session is selected again. No device-row badge or global background-recording warning is added.
+- **Closed as done by the owner (2026-12-28),** who uses v2.4.1 and accepted this part of v2.3.0.
+  Boxes still open below were not confirmed one by one: two real devices recording at the same
+  time. A problem there is a new epic.
 
 ## Bugs / follow-ups found while building
 

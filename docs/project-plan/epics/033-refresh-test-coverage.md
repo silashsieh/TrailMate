@@ -2,11 +2,11 @@
 type: epic
 id: 033
 title: Refresh test & UI coverage for everything shipped since v2.0.0
-status: open
+status: done
 milestone: v2.3.0
 issue:
 opened: 2026-06-21
-shipped:
+shipped: 2026-10-29
 tags: [testing, quality]
 ---
 
@@ -201,6 +201,10 @@ automated test before this epic closes.
   Support is already enough to make results machine-dependent; writing it is worse. Filesystem,
   defaults, clock, router, discovery, backend, and socket dependencies must be injectable at the
   narrowest owner needed by the test.
+- **Closed as done by the owner (2026-12-28),** who uses v2.4.1 and accepted this part of v2.3.0.
+  Boxes still open below were not confirmed one by one: the saved-route drag test stays skipped,
+  and the environment-bound rows of the manual plan were not run one by one. A problem there is a
+  new epic.
 
 ## Bugs / follow-ups found while building
 

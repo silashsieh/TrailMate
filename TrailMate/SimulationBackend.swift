@@ -82,7 +82,17 @@ nonisolated enum ExitReason: Equatable, Sendable {
 @Observable
 @MainActor
 final class SimulationStateBridge {
-    var preventsIdleSleep = false
+    private(set) var preventsIdleSleep = false
+    @ObservationIgnored private var activityRevision = 0
+
+    // Only transitions are published. A delayed task from a lower-priority
+    // tick must never undo a newer setting change.
+    func applySleepProtection(_ preventsSleep: Bool, revision: Int) {
+        guard revision > activityRevision else { return }
+        activityRevision = revision
+        preventsIdleSleep = preventsSleep
+    }
+
     private let defaults: UserDefaults
 
     var simulatedCoordinate: CLLocationCoordinate2D?

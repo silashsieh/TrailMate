@@ -69,6 +69,7 @@ actor SimulationActor {
     private var controllerObservers: [NSObjectProtocol] = []
     private let activity: SimulationActivity
     private var keepMacAwake: Bool
+    private var activityRevision = 0
     private var heldOptions: ProcessInfo.ActivityOptions?
     private var endActivity: (() -> Void)?
     private var lastStickMovement: MonotonicTimeSource.Instant?
@@ -201,7 +202,10 @@ actor SimulationActor {
         endActivity = replacement
         let preventsSleep = options == .userInitiated
         if preventsSleep != (heldOptions == .userInitiated) {
-            Task { @MainActor [bridge] in bridge.preventsIdleSleep = preventsSleep }
+            activityRevision += 1
+            Task { @MainActor [bridge, activityRevision] in
+                bridge.applySleepProtection(preventsSleep, revision: activityRevision)
+            }
         }
         heldOptions = options
     }

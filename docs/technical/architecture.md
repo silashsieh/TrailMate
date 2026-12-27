@@ -222,6 +222,10 @@ Daemon stdin writes go through a serialized, failure-aware path with SIGPIPE pro
 
 The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz, because each one re-evaluates the SwiftUI views that show the position or the progress. A playback state that changed inside a tick, and the last position when motion stops, are published without the throttle. The map dot has its own path (see [Map surface](#map-surface)). The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
 
+## Sidebar
+
+The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` measures its content and caps its height at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress.
+
 ## Map surface
 
 The map is an `MKMapView` that SwiftUI updates only when something the user can edit has changed (epics 037 and 041). Two paths lead to it:

@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import AppKit
 
 #if DEBUG
 // Launch-argument switches for UI tests, DEBUG-only so release builds carry
@@ -93,6 +94,20 @@ nonisolated enum UITestSupport {
         now: { .zero },
         sleep: { _ in try await Task.sleep(for: .seconds(86_400)) }
     )
+
+    // AppKit remembers the last size in the app domain, outside the test
+    // suite. Reset it so a minimum-size run cannot shrink subsequent tests.
+    @MainActor
+    static func sizeMainWindow() {
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }) else { return }
+        var frame = window.frame
+        let top = frame.maxY
+        let minimum = max(window.minSize.height,
+                          window.frameRect(forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).height)
+        frame.size.height = ProcessInfo.processInfo.arguments.contains("--uitest-minimum-window") ? minimum : 700
+        frame.origin.y = top - frame.height
+        window.setFrame(frame, display: true)
+    }
 
     @MainActor
     static func configureFixture(_ app: AppState) {

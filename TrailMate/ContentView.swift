@@ -43,36 +43,27 @@ private struct SidebarView: View {
     }
 
     var body: some View {
-        List {
-            Section("Devices") {
-                // The switcher: one compact row per session, tap to select which
-                // device the control surface (route/playback/joystick) + map
-                // planning target. Add Device appends a slot.
-                ForEach(appState.sessions) { session in
-                    DeviceSwitcherRow(session: session)
-                }
-                Button {
-                    appState.addSession()
-                } label: {
-                    Label("Add Device", systemImage: "plus")
-                }
-
-                // Connection controls for the *selected* session. The row above
-                // shows its status; this is the action surface.
-                if appState.connectionStatus.isConnected {
-                    Button("Disconnect") {
-                        Task { await appState.disconnect() }
-                    }
-                } else if appState.connectionStatus.isRecovering {
-                    // Auto-reconnect (epic 043): the same action surface, now
-                    // reading Cancel retry with the attempt shown beside it.
-                    ReconnectControls()
-                } else {
-                    DevicePickerArea()
-                    ConnectionButton()
-                }
+        GeometryReader { space in
+            VStack(spacing: 0) {
+                PinnedDevices(maxHeight: space.size.height * 0.46)
+                Divider()
+                controls
             }
+        }
+        .navigationSplitViewColumnWidth(min: 280, ideal: 320)
+        .alert("Save Route", isPresented: $showSaveRouteAlert) {
+            TextField("Name", text: $routeName)
+            Button("Save") {
+                let name = routeName.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty else { return }
+                appState.saveCurrentRoute(name: name)
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
 
+    private var controls: some View {
+        List {
             // Direct location entry (epic 027): search a place or type a
             // coordinate to teleport the red dot, independent of route endpoints.
             DirectLocationSection()
@@ -119,16 +110,54 @@ private struct SidebarView: View {
                 .disabled(appState.logMessages.isEmpty)
             }
         }
-        .navigationSplitViewColumnWidth(min: 280, ideal: 320)
-        .alert("Save Route", isPresented: $showSaveRouteAlert) {
-            TextField("Name", text: $routeName)
-            Button("Save") {
-                let name = routeName.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !name.isEmpty else { return }
-                appState.saveCurrentRoute(name: name)
+    }
+}
+
+// Use the same native sidebar rows in both panes. Only the device pane
+// sizes to content, leaving the majority of a short window to the controls.
+private struct PinnedDevices: View {
+    @Environment(AppState.self) private var appState
+    let maxHeight: CGFloat
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        List {
+            Section("Devices") {
+                // The switcher: one compact row per session, tap to select which
+                // device the control surface (route/playback/joystick) + map
+                // planning target. Add Device appends a slot.
+                ForEach(appState.sessions) { session in
+                    DeviceSwitcherRow(session: session)
+                }
+                Button {
+                    appState.addSession()
+                } label: {
+                    Label("Add Device", systemImage: "plus")
+                }
+
+                // Connection controls for the *selected* session. The row above
+                // shows its status; this is the action surface.
+                if appState.connectionStatus.isConnected {
+                    Button("Disconnect") {
+                        Task { await appState.disconnect() }
+                    }
+                } else if appState.connectionStatus.isRecovering {
+                    // Auto-reconnect (epic 043): the same action surface, now
+                    // reading Cancel retry with the attempt shown beside it.
+                    ReconnectControls()
+                } else {
+                    DevicePickerArea()
+                    ConnectionButton()
+                }
             }
-            Button("Cancel", role: .cancel) {}
         }
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            // GeometryReader already excludes the toolbar inset.
+            geometry.contentSize.height + geometry.contentInsets.bottom
+        } action: { _, height in
+            contentHeight = height
+        }
+        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : maxHeight)
     }
 }
 

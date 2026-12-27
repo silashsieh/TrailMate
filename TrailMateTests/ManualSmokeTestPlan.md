@@ -82,6 +82,7 @@ Use an isolated copy and record evidence by PID. Leave real-device and sleep che
 |---|---|---|---|
 | L01 · Owner | Filter `pmset -g assertions` by PID offline at rest, during Play, Pause, Resume, Stop, completion, recording and steering. Repeat connected and with two sessions. | `PreventUserIdleSystemSleep` for each working session. Only steering has a five-second release delay. Stopping one leaves the other protected. | Open |
 | L02 · Owner | Turn off Keep Mac awake in each state, close the window during playback, reopen and relaunch. | The assertion disappears immediately, playback advances at the same pace while awake, and the choice persists. | Open |
+| L03 · Owner | At normal and minimum height, scroll to Log with one session, then add enough devices to overflow the top pane. Select, right-click and remove a row. | Devices stays above the controls. Both lists scroll independently, without overlap. Selection, hover and context menus work. | Open |
 
 ## Packaging and production update
 

@@ -311,14 +311,21 @@ final class TrailMateUITests: XCTestCase {
 
         let viewFullLog = { window.buttons["View Full Log"] }
         let logToggle = { window.disclosureTriangles.firstMatch }
+        // XCUITest can stall trying to reveal a disclosure in the second
+        // scroll view. Scroll that view directly before clicking the triangle.
+        func toggleLog() {
+            window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
+            XCTAssertTrue(logToggle().wait(for: \.isHittable, toEqual: true, timeout: 5))
+            logToggle().click()
+        }
         XCTAssertTrue(logToggle().waitForExistence(timeout: 5))
         // Normalize to collapsed — the choice persists, so the starting state
         // isn't guaranteed.
-        if viewFullLog().exists { logToggle().click() }
+        if viewFullLog().exists { toggleLog() }
         XCTAssertFalse(viewFullLog().waitForExistence(timeout: 2))
 
         // Expand, relaunch: the log must come back expanded.
-        logToggle().click()
+        toggleLog()
         XCTAssertTrue(viewFullLog().waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
@@ -328,7 +335,7 @@ final class TrailMateUITests: XCTestCase {
 
         // Collapse, relaunch: the log must come back collapsed — which also
         // restores the factory default inside this test's isolated domain.
-        logToggle().click()
+        toggleLog()
         XCTAssertFalse(viewFullLog().waitForExistence(timeout: 2))
         app.terminate()
         app.launch()
@@ -425,6 +432,64 @@ final class TrailMateUITests: XCTestCase {
             includingPropertiesForKeys: nil
         )
         XCTAssertEqual(routeFiles.filter { $0.pathExtension == "json" && $0.lastPathComponent != "order.json" }.count, 1)
+    }
+
+    @MainActor
+    func testDevicesStayPinnedWhenSelectingASavedRoute() {
+        app.launchArguments += ["--uitest-two-devices", "--uitest-saved-route-drag"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        let disconnect = window.buttons["Disconnect"]
+        XCTAssertTrue(disconnect.waitForExistence(timeout: 5))
+        let position = disconnect.frame
+        XCTAssertFalse(window.buttons["Play"].exists)
+        let route = staticText(withValue: "Drag route A", in: window)
+        route.click()
+        XCTAssertTrue(window.buttons["Play"].waitForExistence(timeout: 5))
+        window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
+        window.disclosureTriangles.firstMatch.click()
+        XCTAssertTrue(window.buttons["View Full Log"].waitForExistence(timeout: 5))
+        XCTAssertTrue(disconnect.isHittable)
+        XCTAssertEqual(disconnect.frame.minY, position.minY, accuracy: 1)
+        XCTAssertTrue(window.buttons["Add Device"].isHittable)
+    }
+
+    @MainActor
+    func testShortWindowKeepsBothListsUsableWithManyDevices() {
+        app.launchArguments += ["--uitest-minimum-window", "--uitest-two-devices"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        XCTAssertLessThan(window.frame.height, 650)
+        let add = window.buttons["Add Device"]
+        for _ in 0..<6 { add.click() }
+        let panes = window.scrollViews
+        XCTAssertGreaterThanOrEqual(panes.count, 2)
+        let devices = panes.element(boundBy: 0).frame
+        let controls = panes.element(boundBy: 1).frame
+        XCTAssertLessThanOrEqual(devices.maxY, controls.minY + 1)
+        XCTAssertGreaterThanOrEqual(controls.height, devices.height - 55) // toolbar
+        let previous = add.frame
+        panes.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
+        let log = window.disclosureTriangles.firstMatch
+        XCTAssertTrue(log.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(add.frame.minY, previous.minY, accuracy: 1)
+    }
+
+    @MainActor
+    func testAddingAndRemovingADeviceFromThePinnedList() {
+        app.launchArguments += ["--uitest-two-devices"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        window.buttons["Add Device"].click()
+        XCTAssertTrue(window.buttons["Connect"].waitForExistence(timeout: 5))
+        let slot = window.buttons.containing(NSPredicate(format: "label CONTAINS %@", "No device")).firstMatch
+        slot.rightClick()
+        app.menuItems["Remove"].click()
+        XCTAssertTrue(window.buttons["Disconnect"].waitForExistence(timeout: 5))
+        XCTAssertFalse(slot.exists)
     }
 
     @MainActor

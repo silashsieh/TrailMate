@@ -128,6 +128,7 @@ changes only Markdown files or files under `docs/`:
 section and (untouched against a real device — it raises an admin dialog) Connect button.
 Coverage:
 
+- **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app.
 - **Sidebar log (epic 025).** The Log section exists; forced open via `--uitest-expand-log`
   it shows the View Full Log button. A separate test drives the real disclosure (the
   sidebar's only disclosure triangle — the label text isn't the toggle) to expand/collapse
@@ -201,6 +202,7 @@ beside a personal TrailMate instance.
   log collapsed by default and persists the choice, so "View Full Log" only renders when
   expanded; the hook makes it deterministically present without mutating the persisted
   `sidebarLogExpanded` preference.
+- `--uitest-minimum-window` sizes the main window to its AppKit minimum for sidebar checks.
 - `--uitest-two-devices`, `--uitest-offline-route`, `--uitest-reconnecting`, and
   `--uitest-saved-route-drag` seed only the isolated test runtime. The recovery clock is parked
   so cancellation needs no real five-second polling delay.

@@ -73,6 +73,11 @@ private struct MainWindowConfigurator: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onAppear {
+            #if DEBUG
+            if UITestSupport.isUITesting {
+                Task { @MainActor in UITestSupport.sizeMainWindow() }
+            }
+            #endif
             delegate.appState = appState
             delegate.reopenMainWindow = { openWindow(id: "main") }
             // Window present → regular activation (Dock icon + focus). Covers

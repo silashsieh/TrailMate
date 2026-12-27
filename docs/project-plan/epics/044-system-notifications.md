@@ -3,7 +3,7 @@ type: epic
 id: 044
 title: macOS system notifications for background-relevant events
 status: open
-milestone:
+milestone: v2.5.0
 issue: 71
 opened: 2026-08-18
 shipped:
@@ -12,7 +12,7 @@ tags: [ux, notifications, lifecycle]
 
 # Epic 044: macOS system notifications for background-relevant events
 
-> Accepted but unscheduled (2026-08-18). Pairs with [[021-menu-bar-background]] — the value
+> Scheduled for v2.5.0 on 2026-12-28; build plan: [[v2.5.0-design]]. Pairs with [[021-menu-bar-background]] — the value
 > exists precisely because TrailMate now keeps running with its window closed. Also the delivery
 > channel [[043-auto-reconnect]] needs when it gives up, and it only works if the process
 > survives the event at all ([[042-survive-closed-daemon-pipe]]).
@@ -45,20 +45,26 @@ without becoming noisy when the app is right there in front of them.
 - [ ] Connect failure after retries.
 - [ ] Route playback finished (only when loop is off).
 - [ ] Route-deviation auto-stop (>200 m for over 10 s).
-- [ ] Auto-reconnect outcome — success / gave up — if [[043-auto-reconnect]] is accepted.
+- [ ] Auto-reconnect outcome — success / gave up ([[043-auto-reconnect]] shipped in v2.3.0).
 - [ ] Suppress sleep-caused disconnects: frequent, expected, and pure noise.
 - [ ] Suppress (or route to an in-app presentation) while the app is frontmost.
 - [ ] Per-category toggles in Settings.
 
 ## Open questions
 
-- Where do the toggles live in the existing Settings window ([[017-settings-window]]) — their
-  own pane or a section of General?
-- Does a notification carry actions (e.g. "Reconnect", "Open TrailMate"), or is it
-  informational only for v1?
-- Which categories default to on? Suggested: abnormal disconnect on, the rest off.
+- ~~Where do the toggles live in the existing Settings window ([[017-settings-window]])?~~
+  **Resolved:** their own section. The window is a single form without panes.
+- ~~Does a notification carry actions?~~ **Resolved: no.** Clicking it opens the window and selects
+  the device.
+- ~~Which categories default to on?~~ **Resolved:** "Connection lost" on, the rest off.
 
 ## Decisions made along the way
+
+- **Giving up counts as "Connection lost", not as a separate reconnect result** (2026-12-28). It means
+  the device is no longer simulated, so it belongs to the category that is on by default.
+- **Recovery after sleep stays silent to the end** (2026-12-28), including when it gives up.
+- **Permission is asked for in context**, after the first successful Connect or when a toggle is
+  turned on, not at launch (2026-12-28).
 
 ## Bugs / follow-ups found while building
 

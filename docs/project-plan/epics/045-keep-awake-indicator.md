@@ -3,7 +3,7 @@ type: epic
 id: 045
 title: Show a "keeping Mac awake" indicator while connected
 status: open
-milestone:
+milestone: v2.5.0
 issue: 73
 opened: 2026-08-18
 shipped:
@@ -12,15 +12,15 @@ tags: [ui, power, connection]
 
 # Epic 045: Show a "keeping Mac awake" indicator while connected
 
-> Pure visibility work: the behavior already exists and is verified — only the UI is missing.
-> The *coverage* of the wake assertion (offline simulation) and an opt-out switch are a separate
-> request, #74, deliberately not folded in here.
+> Pure visibility work. The *coverage* of the wake assertion (offline simulation) and the opt-out
+> switch are [[048-wake-assertion-coverage]] (#74), built first. Scheduled for v2.5.0 on 2026-12-28;
+> build plan: [[v2.5.0-design]].
 
 ## Why
 
 TrailMate already keeps the Mac awake while a device is connected: `SimulationActor.attach()`
 takes `beginActivity(.userInitiated)` with `idleSystemSleepDisabled`
-(`SimulationActor.swift:151`) and `detach()` releases it (`:165`). It is observable from
+and `detach()` releases it. It is observable from
 outside — with a device connected, `pmset -g assertions` lists
 `pid …(TrailMate): PreventUserIdleSystemSleep named: "TrailMate simulation loop"`.
 
@@ -29,14 +29,14 @@ insurance — redundant for idle sleep for the whole time they are connected.
 
 ## Goal
 
-While any device is connected, the UI visibly states that TrailMate is holding off idle sleep —
-one app-wide indicator (any connected device implies it), not one per device — so the user can
+Whenever TrailMate is holding off idle sleep, the UI visibly states it —
+one app-wide indicator, not one per device — so the user can
 stop running `caffeinate` themselves.
 
 ## Out of scope
 
 - Extending the assertion to offline simulation (playback / joystick / recording with no device)
-  or adding a switch to disable it — issue #74, not yet filed as an epic.
+  or adding a switch to disable it — [[048-wake-assertion-coverage]].
 - Anything about *why* a device dropped; recovery is [[043-auto-reconnect]]'s territory.
 - Clamshell close and manually chosen Sleep: `.userInitiated` blocks **idle system sleep** only;
   those paths are stopped by neither a power assertion nor `caffeinate`, so they are outside what
@@ -44,17 +44,17 @@ stop running `caffeinate` themselves.
 
 ## Stories
 
-- [ ] One app-wide indicator, driven by "at least one session connected" rather than per-session
-      state — status bar or a small sidebar glyph with a tooltip.
+- [ ] One app-wide indicator, driven by the state [[048-wake-assertion-coverage]] publishes: a line in
+      the pinned Devices area ([[046-pin-sidebar-devices-section]]) with a tooltip.
+- [ ] The same words in the menu bar menu, for when the window is closed.
 - [ ] Copy that states the boundary honestly: idle sleep is held off; lid-close and manual sleep
       are not.
 - [ ] Localize it (en + zh-Hant, per [[015-localization]]).
 
 ## Open questions
 
-- Status bar vs sidebar glyph vs both — follow HIG (D9); a menu-bar-extra line may be the more
-  natural home given [[021-menu-bar-background]].
-- Does it belong in the menu-bar summary too, where the window may be closed entirely?
+- ~~Status bar, sidebar or both?~~ **Resolved:** the pinned Devices area of the sidebar.
+- ~~Does it belong in the menu bar too?~~ **Resolved: yes**, as a disabled line in the menu.
 
 ## Decisions made along the way
 
@@ -67,6 +67,6 @@ stop running `caffeinate` themselves.
 
 - [ ] With a device connected, the indicator is visible and its state matches
       `pmset -g assertions`.
-- [ ] It disappears when the last session disconnects.
+- [ ] It disappears when nothing holds the assertion any more, and while the toggle from 048 is off.
 - [ ] Multi-device: one indicator, not one per session.
 - [ ] Localized in en + zh-Hant; wording does not over-claim (no "prevents sleep" absolutes).

@@ -38,6 +38,12 @@ LIMIT 10
 Dataview can't render on GitHub, so here's the current picture in prose. Keep it loosely in
 sync at release cuts; the epic files remain authoritative.
 
+- **Scheduled (v2.5.0) — Long sessions you can leave alone:**
+  [048 — Keep the Mac awake during offline simulation, with an off switch](epics/048-wake-assertion-coverage.md) (#74),
+  [046 — Pin the sidebar Devices section](epics/046-pin-sidebar-devices-section.md) (#70),
+  [045 — "Keeping Mac awake" indicator](epics/045-keep-awake-indicator.md) (#73),
+  [044 — macOS system notifications](epics/044-system-notifications.md) (#71).
+  Build plan: [v2.5.0-design](v2.5.0-design.md).
 - **Published stable (v2.4.1 — 2026-12-24) — Bundled Python runtime:**
   pymobiledevice3 11.83.0 and Python 3.15.3, with every library locked, so a release contains what was
   tested ([release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.1)). The owner updated on

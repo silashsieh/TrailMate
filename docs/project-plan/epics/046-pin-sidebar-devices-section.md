@@ -3,7 +3,7 @@ type: epic
 id: 046
 title: Pin the sidebar Devices section to the top while scrolling
 status: open
-milestone:
+milestone: v2.5.0
 issue: 70
 opened: 2026-08-18
 shipped:
@@ -12,6 +12,7 @@ tags: [ui, sidebar, connection]
 
 # Epic 046: Pin the sidebar Devices section to the top while scrolling
 
+> Scheduled for v2.5.0 on 2026-12-28; build plan: [[v2.5.0-design]].
 > Small sidebar ergonomics fix (#70). Related surfaces already exist —
 > [[026-device-name-status-bar]] and [[021-menu-bar-background]]'s menu-bar summary — but
 > neither helps while the user is scrolling inside the sidebar with the window open.
@@ -48,9 +49,10 @@ so which device is selected and how its connection is doing is always visible.
 
 ## Open questions
 
-- Pinned `Section` header inside the `List` vs a separate view above the `List`: the latter is
-  simpler to keep visible but has to re-create the sidebar list styling to look native.
-- Should the pinned area collapse to a single compact row when several devices are connected?
+- ~~Pinned `Section` header inside the `List`, or a separate view above it?~~ **Resolved:** a separate
+  area above the `List`. How it gets the native sidebar look is up to the implementation.
+- ~~Should the pinned area collapse to one compact row with several devices?~~ **Resolved: no.** Its
+  height is limited and it scrolls by itself.
 
 ## Decisions made along the way
 

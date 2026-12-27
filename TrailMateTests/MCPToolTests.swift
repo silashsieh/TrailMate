@@ -5,8 +5,7 @@ import Testing
 // What the MCP tools promise, refuse, and send to the app's real socket server.
 // Only tests that run that server are on the main actor: other suites measure
 // how quickly it answers, and parsing a long route there would slow it down.
-// Serialized to keep down the number of connections open at once, since the
-// server parks a shared-pool thread for each.
+// Serialized to limit simultaneous connections and their server threads.
 @Suite(.serialized)
 struct MCPToolTests {
     private func call(_ tool: String, _ arguments: JSON = [:],

@@ -14,10 +14,9 @@ import os
 //     thread) can close the listening fd to unblock that accept() — the standard
 //     Darwin idiom. A shared serial queue here would deadlock: a blocked
 //     accept() would hold the queue and stop() could never run on it.
-//   - Each accepted connection is handled on the global concurrent queue, one
-//     blocking read() loop per connection. That dedicated thread is what makes
-//     it safe for handle(line:) to park on a semaphore awaiting the MainActor
-//     dispatch — it never stalls accept() or another connection.
+//   - Each accepted connection has its own thread. Blocking reads and waits
+//     for MainActor dispatch can occupy a shared queue's entire worker pool,
+//     delaying even the greeting for a new client past its deadline.
 //   - All mutable state is guarded by `lock`. stop() flips isRunning, closes the
 //     listen fd, and shutdown()s every live client fd so their read() loops wake.
 //
@@ -231,11 +230,14 @@ nonisolated final class CommandServer: @unchecked Sendable {
             // handle in writeLine, so a client disconnecting can't crash the app.
             var noSigPipe: Int32 = 1
             setsockopt(clientFD, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
-            // One blocking read loop per connection, off on a concurrent thread
-            // so accept() can immediately return to listening.
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                self?.handleConnection(clientFD)
+            // Keep the server alive through closeClient, even if stop() runs
+            // before the new thread starts.
+            let thread = Thread {
+                self.handleConnection(clientFD)
             }
+            thread.name = "com.harry.trailmate.CommandServer.connection"
+            thread.qualityOfService = .default
+            thread.start()
         }
     }
 

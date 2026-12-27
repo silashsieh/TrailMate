@@ -201,11 +201,12 @@ The Python daemon is a *long-lived* subprocess. Spawning `pymobiledevice3` per c
 
 ## Concurrency Topology
 
-Swift 6 strict concurrency, with three isolation domains:
+The app uses Swift 6 strict concurrency. The socket server protects its shared state with a lock.
 
 |Domain                |Contents                                                                                                                      |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------|
-|MainActor             |`AppState` (the device manager), `DeviceSession` (per device) + its `SimulationStateBridge`, `RecordingsLibrary`, `TunnelBroker`, `DeviceDiscoveryService`, `CommandServer`, `SavedRoutesStore`, views|
+|MainActor             |`AppState` (the device manager), `DeviceSession` (per device) + its `SimulationStateBridge`, `RecordingsLibrary`, `TunnelBroker`, `DeviceDiscoveryService`, `SavedRoutesStore`, views|
+|`CommandServer` (lock-protected) |A dedicated thread accepts connections. Each client gets its own thread for the greeting, blocking reads and the wait for command dispatch on MainActor.|
 |`SimulationActor`     |Engines (nav/joystick/integrator/noise), aggregator + idle-jitter loops, deviation check, snapshot push, App Nap token. **One per session** — independent actors, no shared mutable state.|
 |`DaemonBridge` (actor)|Process lifecycle, stdin/stdout state, pending-line continuations. **One per connected session**, held private to it.          |
 

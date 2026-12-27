@@ -148,8 +148,9 @@ coordinator `MapSurfaceController` (MainActor) owns:
 
 ## Open questions
 
-- Playback misses its limit by 0.7 points and Follow by 0.1. Ship v2.4.0 as it is, or first reduce
-  the sidebar's share (see Bugs / follow-ups)?
+- ~~Playback misses its limit by 0.7 points and Follow by 0.1. Ship v2.4.0 as it is, or first reduce
+  the sidebar's share (see Bugs / follow-ups)?~~ **Resolved: shipped as it is.** The owner counts
+  playback CPU as resolved in v2.4.0 (2026-12-28).
 - Is 12% drift right for Follow? To be judged by eye (row M02).
 - Only macOS 27.3 was tested. The app supports 26.4 and later.
 - VoiceOver on the markers and the context menu is untested.
@@ -222,15 +223,16 @@ coordinator `MapSurfaceController` (MainActor) owns:
   stroke, click/pan latency, menu placement) — hand-test script in the spike findings doc.
 - **Closed as done by the owner (2026-12-25).** After updating to v2.4.1 the owner reported that all
   functions work, and accepted the epic on that basis. Rows M01 to M10 were not run one by one, and
-  playback stays at 5.7% CPU against the limit of 5%. Getting below it means less work in the sidebar
-  and the other readouts, which is a new epic.
+  playback stays at 5.7% CPU against the limit of 5%.
+- **Playback CPU closed as resolved by the owner (2026-12-28).** v2.4.0 brought it from 14.5% to 5.7%,
+  and the owner accepts that result. No further epic is planned for the remaining 0.7 points.
 
 ## Bugs / follow-ups found while building
 
 - **The rest of playback's cost is in the sidebar and the other SwiftUI readouts, not the map.**
   About 4.4 of 5.9 points fall into the bursts that show a new position and progress, against 0.4
   for the map. The sidebar `List` walks its rows whenever the progress changes. v2.3.1 has the same
-  code. Going below 5% needs its own epic.
+  code. Closed: the owner accepts playback CPU as resolved in v2.4.0 (2026-12-28).
 - Fixed on the way, live in v2.3.1: a route that ended within its first tick left the controls on
   "playing".
 - Fixed on the way: a steering key released during a long-press left the dot walking, and Esc
@@ -242,9 +244,10 @@ coordinator `MapSurfaceController` (MainActor) owns:
 ## Acceptance criteria
 
 - [x] Idle + visible + route loaded: ~1% CPU. *0.4%, against 9.1% in v2.3.1.*
-- [ ] Route playback + visible: low single digits, and Follow no longer a distinct cost tier. *5.7%
+- [x] Route playback + visible: low single digits, and Follow no longer a distinct cost tier. *5.7%
       against a limit of 5%, and 2.1 points for Follow against a limit of 2. In v2.3.1: 14.5% and
-      25.0%. Not met by the limits set for the gate.*
+      25.0%. Slightly over the limits set for the gate; accepted by the owner as resolved
+      (2026-12-28).*
 - [x] The dot moves faster than v2.3.1's 2 Hz during playback. *5.0 moves a second. The original
       target of 10 Hz was measured and not shipped.*
 - [x] A position tick re-evaluates no map content. *No `scene-apply` signpost during playback,

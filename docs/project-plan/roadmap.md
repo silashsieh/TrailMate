@@ -51,8 +51,8 @@ sync at release cuts; the epic files remain authoritative.
   The [release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.0) closed #54 and #87. Its
   signature, notarization and update feed were verified on the public download. The owner
   accepted all of it on 2026-12-25 after using v2.4.1; each epic lists what was not confirmed one by
-  one. Playback uses 5.7% CPU against a limit of 5%, which was known when the owner released it; most
-  of it is the sidebar and other readouts. PR #69 was replaced by a smaller design.
+  one. Playback CPU went from 14.5% to 5.7% against a limit of 5%; the owner accepted that as resolved
+  on 2026-12-28. PR #69 was replaced by a smaller design.
 - **Shipped (v2.1.3 — 2026-09-03) — Sparkle bootstrap hotfix:**
   [047 — Repair the Sparkle bootstrap and DMG integrity checks](epics/047-repair-sparkle-bootstrap.md).
 - **Published stable (v2.3.0 — 2026-10-29) — Correctness, connection robustness & test coverage:**

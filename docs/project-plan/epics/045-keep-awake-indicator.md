@@ -46,7 +46,7 @@ stop running `caffeinate` themselves.
 
 - [x] One app-wide indicator, driven by the state [[048-wake-assertion-coverage]] publishes: a line in
       the pinned Devices area ([[046-pin-sidebar-devices-section]]) with a tooltip.
-- [ ] The same words in the menu bar menu, for when the window is closed.
+- [x] The same words in the menu bar menu, for when the window is closed.
 - [x] Copy that states the boundary honestly: idle sleep is held off; lid-close and manual sleep
       are not.
 - [x] Localize it (en + zh-Hant, per [[015-localization]]).
@@ -59,7 +59,7 @@ stop running `caffeinate` themselves.
 ## Decisions made along the way
 
 - The footer stays outside the device list and within its height limit, so it remains visible while either pane scrolls. The contents of the device rows reserve the same nine-point disclosure gutter as the lower list. The selection background still spans the row.
-- Mock attachments and offline simulation matched PID-filtered assertions. A real phone, VoiceOver and inspection of the menu item with the window closed remain manual checks.
+- Mock attachments and offline simulation matched PID-filtered assertions. With the main window closed, the menu showed the disabled line in English and Traditional Chinese. Open TrailMate brought the window back in both languages. A real phone and VoiceOver remain manual checks.
 
 - One indicator for the app, not per device: the assertion's effect is global, so a per-session
   badge would imply a distinction that doesn't exist (from #73).

@@ -48,7 +48,7 @@ without becoming noisy when the app is right there in front of them.
 - [x] Auto-reconnect outcome — success / gave up ([[043-auto-reconnect]] shipped in v2.3.0).
 - [x] Suppress sleep-caused disconnects: frequent, expected, and pure noise.
 - [x] Suppress (or route to an in-app presentation) while the app is frontmost.
-- [ ] Per-category toggles in Settings.
+- [x] Per-category toggles in Settings.
 
 ## Open questions
 
@@ -79,4 +79,4 @@ without becoming noisy when the app is right there in front of them.
       in-app surface.
 - [x] Sleep-induced disconnects produce no notification.
 - [x] Denying notification permission degrades to today's behavior with no repeated prompts.
-- [ ] Every category can be turned off in Settings and stays off across launches.
+- [x] Every category can be turned off in Settings and stays off across launches.

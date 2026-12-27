@@ -69,11 +69,15 @@ without becoming noisy when the app is right there in front of them.
 - **Permission is asked for in context** (2026-12-28). A successful Connect can prompt only
   with at least one category enabled. Turning a category on later can still trigger the first prompt.
 
+- With the main window closed, a mock tunnel loss reached macOS Notification Center. Clicking the
+  notification reopened the window and switched from the second slot to the affected phone.
+  A disconnect with a real iPhone remains a manual check.
+
 ## Bugs / follow-ups found while building
 
 ## Acceptance criteria
 
-- [ ] With the main window closed, an abnormal disconnect produces a system notification naming
+- [x] With the main window closed, an abnormal disconnect produces a system notification naming
       the affected device.
 - [x] Nothing is delivered twice: frontmost-app events do not fire both a notification and the
       in-app surface.

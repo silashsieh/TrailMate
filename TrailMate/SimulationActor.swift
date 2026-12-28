@@ -19,8 +19,9 @@ struct SimSnapshot: Sendable {
 }
 
 // Events the actor emits back to MainActor for side effects it can't perform
-// itself — currently only "route aborted" so AppState can write a log line.
-enum SimulationEvent: Sendable {
+// itself. Only the tick that reaches the final endpoint emits a finish.
+enum SimulationEvent: Equatable, Sendable {
+    case routeFinished
     case routeAborted(distanceMeters: Double, durationSeconds: Double)
 }
 
@@ -67,7 +68,12 @@ actor SimulationActor {
     private var aggregatorTask: Task<Void, Never>?
     private var idleJitterTask: Task<Void, Never>?
     private var controllerObservers: [NSObjectProtocol] = []
-    private var activityToken: Any?
+    private let activity: SimulationActivity
+    private var keepMacAwake: Bool
+    private var activityRevision = 0
+    private var heldOptions: ProcessInfo.ActivityOptions?
+    private var endActivity: (() -> Void)?
+    private var lastStickMovement: MonotonicTimeSource.Instant?
 
     private var lastDisplayPush: MonotonicTimeSource.Instant?
     // A tick can change state no user action announces: the route ends inside
@@ -97,9 +103,13 @@ actor SimulationActor {
         monotonicTime: MonotonicTimeSource = .continuous,
         wallNow: @escaping @Sendable () -> Date = { Date() },
         timing: SimulationTiming = .production,
+        keepMacAwake: Bool = true,
+        activity: SimulationActivity = .current,
         snapshotObserver: (@Sendable (SimSnapshot) -> Void)? = nil
     ) {
         self.bridge = bridge
+        self.keepMacAwake = keepMacAwake
+        self.activity = activity
         self.timing = timing
         self.monotonicTime = monotonicTime
         self.snapshotObserver = snapshotObserver
@@ -151,43 +161,54 @@ actor SimulationActor {
         isScrubbing = false
         recordingCapture.discard()
         backend = nil
-        if let token = activityToken {
-            ProcessInfo.processInfo.endActivity(token as! NSObjectProtocol)
-            activityToken = nil
-        }
+        lastStickMovement = nil
         await pushSnapshotNow()
     }
 
     // Attach a device backend — the output sink the loops mirror to. Snaps the
     // device to the current red dot immediately: this is "the device follows the
     // red dot on connect", whether that dot came from a launch restore or from
-    // offline control. Takes the App Nap token so the mirror keeps streaming when
-    // TrailMate is backgrounded (released in detach()). The loops are already
-    // running (startEngine), so connecting never restarts the simulation.
+    // offline control. The loops already run independently.
     func attach(backend: any SimulationBackend) async {
         self.backend = backend
         if let current = lastEmittedCoordinate {
             emit(current)
         }
-        if activityToken == nil {
-            activityToken = ProcessInfo.processInfo.beginActivity(
-                options: .userInitiated,
-                reason: "TrailMate simulation loop"
-            )
-        }
         await pushSnapshotNow()
     }
 
-    // Drop the device mirror but keep simulating locally — the red dot stays put
-    // and controllable, so reconnecting re-syncs the device to wherever it ended
-    // up. Releases the App Nap token (no device to keep alive while disconnected).
     func detach() async {
         backend = nil
-        if let token = activityToken {
-            ProcessInfo.processInfo.endActivity(token as! NSObjectProtocol)
-            activityToken = nil
-        }
         await pushSnapshotNow()
+    }
+
+    func setKeepMacAwake(_ enabled: Bool) {
+        keepMacAwake = enabled
+        reconcileActivity()
+    }
+
+    // Reconcile only at transitions. Playback snapshots and repeated stick
+    // motion never acquire a token or publish an extra observation.
+    private func reconcileActivity() {
+        let working = backend != nil || nav.playbackState == .playing
+            || lastStickMovement != nil || recordingCapture.isActive
+        let options: ProcessInfo.ActivityOptions? = working
+            ? (keepMacAwake ? .userInitiated : .userInitiatedAllowingIdleSystemSleep)
+            : nil
+        guard options != heldOptions else { return }
+
+        // Keep App Nap disabled continuously across a change of sleep policy.
+        let replacement = options.map(activity.begin)
+        endActivity?()
+        endActivity = replacement
+        let preventsSleep = options == .userInitiated
+        if preventsSleep != (heldOptions == .userInitiated) {
+            activityRevision += 1
+            Task { @MainActor [bridge, activityRevision] in
+                bridge.applySleepProtection(preventsSleep, revision: activityRevision)
+            }
+        }
+        heldOptions = options
     }
 
     // MARK: - Configuration
@@ -452,6 +473,7 @@ actor SimulationActor {
         var anyContribution = false
 
         if !isScrubbing, let nv = nav.tick(dt: dt) {
+            if nav.playbackState == .idle { eventsContinuation.yield(.routeFinished) }
             // A restart-loop wrap is a deliberate teleport back to the route
             // start; the engine returns zero velocity on that tick.
             if let jump = nv.jump {
@@ -463,6 +485,15 @@ actor SimulationActor {
         if let jv = joy.tick() {
             vx += jv.vx; vy += jv.vy
             anyContribution = true
+            if integrator.position != nil, (jv.vx != 0 || jv.vy != 0), (vx != 0 || vy != 0) {
+                let starting = lastStickMovement == nil
+                lastStickMovement = monotonicTime.now
+                if starting { reconcileActivity() }
+            }
+        }
+        if let lastStickMovement, monotonicTime.elapsed(since: lastStickMovement) >= .seconds(5) {
+            self.lastStickMovement = nil
+            reconcileActivity()
         }
 
         guard anyContribution else {
@@ -519,6 +550,7 @@ actor SimulationActor {
             if let started = deviationStartedAt,
                now - started > .seconds(Self.deviationAbortSeconds) {
                 nav.stop()
+                reconcileActivity()
                 deviationStartedAt = nil
                 eventsContinuation.yield(.routeAborted(
                     distanceMeters: Self.deviationAbortMeters,
@@ -596,6 +628,7 @@ actor SimulationActor {
 
     // Unthrottled push for state transitions (start/stop/pause/teleport/etc.).
     private func pushSnapshotNow(routeDeviationMeters: Double? = nil) async {
+        reconcileActivity()
         let dev = routeDeviationMeters ?? bridge_routeDeviationMeters
         bridge_routeDeviationMeters = dev
         lastDisplayPush = monotonicTime.now

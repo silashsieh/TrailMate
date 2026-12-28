@@ -56,6 +56,35 @@ struct TunnelBrokerMapTests {
         #expect(feed.reads == 3)
     }
 
+    // tunneld 11.84.0 can publish the endpoint before its device probe has run.
+    @Test func deviceInfoCanAppearWithoutInterruptingEndpointStability() async throws {
+        func listing(deviceInfo: String) -> String {
+            """
+            {"A": [{
+                "tunnel-address": "fd00::1", "tunnel-port": 62078, "interface": "usbmux-A-Network",
+                "auxiliary-metadata": {"com.apple.mobile.iTunes": {"DeviceName": "Test Phone"}},
+                "device-info": \(deviceInfo), "origin": null
+            }]}
+            """
+        }
+        let pending = listing(deviceInfo: "null")
+        let ready = listing(deviceInfo: """
+            {"status": "responding", "checked-seconds-ago": 2, "udid": "A",
+             "display-name": "Test Phone", "product-type": "iPhone15,2",
+             "product-version": "17.0", "build-version": "21A329",
+             "developer-mode": true, "ddi-mounted": false}
+            """)
+        let feed = MapFeed([pending, ready, ready])
+        let broker = TunnelBroker(controlDirectory: isolatedControlDirectory(), endpointPollInterval: .zero) {
+            try #require(!feed.responses.isEmpty, "The endpoint should stabilize in three reads")
+            return feed.next()
+        }
+        let endpoint = try await broker.rsdEndpoint(udid: "A")
+        #expect(endpoint.address == "fd00::1")
+        #expect(endpoint.port == 62078)
+        #expect(feed.reads == 3)
+    }
+
     @Test func fallsBackToFirstUsableEntryWhenThereIsNoUsbmux() async throws {
         let row = #"{"A":[{"tunnel-address":"wifi-first","tunnel-port":4,"interface":"wifi"},{"tunnel-address":"wifi-second","tunnel-port":5,"interface":"wifi"}]}"#
         let feed = MapFeed([row, row, row])

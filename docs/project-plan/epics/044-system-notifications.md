@@ -2,7 +2,7 @@
 type: epic
 id: 044
 title: macOS system notifications for background-relevant events
-status: open
+status: in-progress
 milestone: v2.5.0
 issue: 71
 opened: 2026-08-18
@@ -38,17 +38,17 @@ without becoming noisy when the app is right there in front of them.
 
 ## Stories
 
-- [ ] Notification plumbing: authorization request, graceful handling of a denied/undetermined
+- [x] Notification plumbing: authorization request, graceful handling of a denied/undetermined
       state (fall back to today's in-app surfaces, never nag).
-- [ ] ⭐ Abnormal disconnect (`TUNNEL_DOWN` / daemon failure) — the primary case; names the
+- [x] ⭐ Abnormal disconnect (`TUNNEL_DOWN` / daemon failure) — the primary case; names the
       device when more than one session exists.
-- [ ] Connect failure after retries.
-- [ ] Route playback finished (only when loop is off).
-- [ ] Route-deviation auto-stop (>200 m for over 10 s).
-- [ ] Auto-reconnect outcome — success / gave up ([[043-auto-reconnect]] shipped in v2.3.0).
-- [ ] Suppress sleep-caused disconnects: frequent, expected, and pure noise.
-- [ ] Suppress (or route to an in-app presentation) while the app is frontmost.
-- [ ] Per-category toggles in Settings.
+- [x] Connect failure after retries.
+- [x] Route playback finished (only when loop is off).
+- [x] Route-deviation auto-stop (>200 m for over 10 s).
+- [x] Auto-reconnect outcome — success / gave up ([[043-auto-reconnect]] shipped in v2.3.0).
+- [x] Suppress sleep-caused disconnects: frequent, expected, and pure noise.
+- [x] Suppress (or route to an in-app presentation) while the app is frontmost.
+- [x] Per-category toggles in Settings.
 
 ## Open questions
 
@@ -60,20 +60,27 @@ without becoming noisy when the app is right there in front of them.
 
 ## Decisions made along the way
 
+- A click follows the phone if it has moved to another slot. Offline routes use the session ID. When the target is gone, reopen the window and preserve the current selection.
+- Use a stable connection identifier per phone and serialize delivery. Route events remain separate. A finite repeat finishes once on the final leg, as specified in [[v2.5.0-design]].
+
 - **Giving up counts as "Connection lost", not as a separate reconnect result** (2026-12-28). It means
   the device is no longer simulated, so it belongs to the category that is on by default.
 - **Recovery after sleep stays silent to the end** (2026-12-28), including when it gives up.
-- **Permission is asked for in context**, after the first successful Connect or when a toggle is
-  turned on, not at launch (2026-12-28).
+- **Permission is asked for in context** (2026-12-28). A successful Connect can prompt only
+  with at least one category enabled. Turning a category on later can still trigger the first prompt.
+
+- With the main window closed, a mock tunnel loss reached macOS Notification Center. Clicking the
+  notification reopened the window and switched from the second slot to the affected phone.
+  A disconnect with a real iPhone remains a manual check.
 
 ## Bugs / follow-ups found while building
 
 ## Acceptance criteria
 
-- [ ] With the main window closed, an abnormal disconnect produces a system notification naming
+- [x] With the main window closed, an abnormal disconnect produces a system notification naming
       the affected device.
-- [ ] Nothing is delivered twice: frontmost-app events do not fire both a notification and the
+- [x] Nothing is delivered twice: frontmost-app events do not fire both a notification and the
       in-app surface.
-- [ ] Sleep-induced disconnects produce no notification.
-- [ ] Denying notification permission degrades to today's behavior with no repeated prompts.
-- [ ] Every category can be turned off in Settings and stays off across launches.
+- [x] Sleep-induced disconnects produce no notification.
+- [x] Denying notification permission degrades to today's behavior with no repeated prompts.
+- [x] Every category can be turned off in Settings and stays off across launches.

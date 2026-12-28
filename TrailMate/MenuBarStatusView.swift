@@ -27,6 +27,10 @@ struct MenuBarStatusView: View {
             isRecording: appState.simState.isRecording
         ))
 
+        if appState.preventsIdleSleep {
+            Text("Keeping Mac awake").disabled(true)
+        }
+
         Divider()
 
         Button("Open TrailMate") { openMainWindow() }

@@ -23,6 +23,41 @@ struct SettingsView: View {
     @AppStorage("showMenuBarItem") private var showMenuBarItem = true
     @AppStorage("hideDockWhenWindowClosed") private var hideDockWhenWindowClosed = true
 
+    private var notificationSettings: some View {
+        let notices = appState.notifications
+        return Section("Notifications") {
+            ForEach(SessionNotice.Category.allCases, id: \.self) { category in
+                Toggle(isOn: Binding(
+                    get: { notices.enabled.contains(category) },
+                    set: { notices.set(category, enabled: $0) }
+                )) {
+                    Text(verbatim: category.title)
+                }
+                .accessibilityIdentifier(category.key)
+            }
+            Text("Connection lost also covers retries that fail or need admin access.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if notices.denied {
+                Text("Notifications are disabled in System Settings.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("Open System Settings") {
+                    guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"),
+                          NSWorkspace.shared.open(url) else {
+                        appState.addLog("Could not open notification settings.")
+                        return
+                    }
+                }
+                .accessibilityIdentifier("notifications.openSettings")
+            }
+        }
+        .onAppear { notices.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            notices.refresh()
+        }
+    }
+
     var body: some View {
         @Bindable var appState = appState
 
@@ -76,6 +111,13 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Power") {
+                Toggle("Keep Mac awake while simulating", isOn: $appState.keepMacAwake)
+                    .accessibilityIdentifier("settings.keepMacAwake")
+            }
+
+            notificationSettings
 
             Section("Menu Bar") {
                 Toggle("Show menu bar item", isOn: $showMenuBarItem)

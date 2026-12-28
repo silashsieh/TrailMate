@@ -13,6 +13,9 @@ TrailMate/
 ├── TrailMate/                         # Swift sources (flat layout)
 │   ├── TrailMateApp.swift             # @main entry point; Window + Settings + MenuBarExtra scenes, AppDelegate
 │   ├── AppState.swift                 # device MANAGER (@Observable): owns N DeviceSessions + selected one, app-global tuning/libraries, AI dispatch
+│   ├── SessionNotifications.swift     # notification policy, preferences and ordered local delivery
+│   ├── SessionNotice.swift            # session events, categories and localized message text
+│   ├── LocalNotificationCenter.swift  # injectable interface and UserNotifications delegate
 │   ├── DeviceSession.swift            # per-device unit: connection lifecycle, its SimulationActor + bridge + DaemonBridge, route/playback state
 │   ├── ContentView.swift             # NavigationSplitView: device switcher sidebar + MapArea
 │   ├── MapArea.swift                  # the map with its joystick, keys and draw mode; builds the MapScene
@@ -151,7 +154,7 @@ The appcast points at GitHub Release assets, so Pages contains no executables.
 │  • Holds the active SimulationBackend; calls             │
 │    setLocationQuiet synchronously on the hot path.       │
 │  • Owns each session's live RecordingCapture and the     │
-│    App Nap activity token while attached.                 │
+│    activity token for active work.                        │
 │  ├── NavigationEngine (nonisolated)                      │
 │  ├── JoystickEngine (nonisolated)                        │
 │  ├── PositionIntegrator (nonisolated)                    │
@@ -198,17 +201,20 @@ The Python daemon is a *long-lived* subprocess. Spawning `pymobiledevice3` per c
 
 ## Concurrency Topology
 
-Swift 6 strict concurrency, with three isolation domains:
+The app uses Swift 6 strict concurrency. The socket server protects its shared state with a lock.
 
 |Domain                |Contents                                                                                                                      |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------|
-|MainActor             |`AppState` (the device manager), `DeviceSession` (per device) + its `SimulationStateBridge`, `RecordingsLibrary`, `TunnelBroker`, `DeviceDiscoveryService`, `CommandServer`, `SavedRoutesStore`, views|
+|MainActor             |`AppState` (the device manager), `DeviceSession` (per device) + its `SimulationStateBridge`, `RecordingsLibrary`, `TunnelBroker`, `DeviceDiscoveryService`, `SavedRoutesStore`, views|
+|`CommandServer` (lock-protected) |A dedicated thread accepts connections. Each client gets its own thread for the greeting, blocking reads and the wait for command dispatch on MainActor.|
 |`SimulationActor`     |Engines (nav/joystick/integrator/noise), aggregator + idle-jitter loops, deviation check, snapshot push, App Nap token. **One per session** — independent actors, no shared mutable state.|
 |`DaemonBridge` (actor)|Process lifecycle, stdin/stdout state, pending-line continuations. **One per connected session**, held private to it.          |
 
 Multi-device (epic 012) replicates the actor/bridge/daemon per `DeviceSession` rather than sharing them; `AppState` owns the collection and a `selectedSessionID`. The control surface (route panel, playback, joystick) binds to the selected session via `AppState`'s forwarding accessors; the map iterates all sessions for color-coded markers + routes. Device-routing is structural: a `DeviceSession` holds its `DaemonBridge` privately and a `SimulationActor` only ever talks to the backend injected at its own `attach()`, so a command resolved to session A by `connectedUDID` can never reach B's daemon. The single physical joystick is armed on exactly the selected session (`AppState.syncActiveJoystick`), connected or not — the joystick steers that session's local red dot whether or not a device is mirroring it; other sessions' engines read the controller but stay inactive, contributing no velocity.
 
-The simulated position is a live *local* state, not a device side effect (epic 028). Each session's `SimulationActor` runs its loops for the session's whole lifetime — `startEngine()` at session creation, `stopEngine()` at removal/quit — so teleport, route playback, and joystick drive the red dot with or without a device. `attach()`/`detach()` only swap the device *mirror* in and out: attach injects the backend, immediately re-emits the current position (so the device snaps to the red dot on connect) and takes the App Nap token; detach drops the backend and token but leaves the loops running and the position intact. `emit()` writes the position to the bridge (the red dot) unconditionally and to `backend?` only when one is attached, so a disconnected session simulates locally and emits nothing to any device.
+The simulated position is a live *local* state, not a device side effect (epic 028). Each session's `SimulationActor` runs its loops for the session's whole lifetime — `startEngine()` at session creation, `stopEngine()` at removal/quit — so teleport, route playback, and joystick drive the red dot with or without a device. `attach()`/`detach()` only swap the device *mirror* in and out: attach injects the backend, immediately re-emits the current position (so the device snaps to the red dot on connect) and starts mirroring it. Detach drops the backend but leaves the loops running and the position intact. `emit()` writes the position to the bridge (the red dot) unconditionally and to `backend?` only when one is attached, so a disconnected session simulates locally and emits nothing to any device.
+
+Each simulation actor holds one activity while attached, playing, recording or within five seconds of a tick that moved the dot with the joystick. It reconciles these conditions on transitions and checks the joystick deadline on the existing monotonic loop. `SimulationActivity` returns the end operation for each token. Changing `keepMacAwake` acquires the replacement first. Only changes to idle sleep protection reach `SimulationStateBridge.preventsIdleSleep`. `AppState` checks that flag across all sessions independently of selection.
 
 Each actor also owns one `RecordingCapture`. It appends clean positions at the emit chokepoint before location noise is applied to the backend. An unexpected backend loss detaches the mirror and leaves the capture in that actor; explicit Stop returns a draft for `RecordingsLibrary` to persist under the injected runtime root. Session removal and app quit discard unfinished drafts. The selected session controls which recording state the shared UI displays.
 
@@ -219,6 +225,16 @@ Each actor also owns one `RecordingCapture`. It appends clean positions at the e
 Daemon stdin writes go through a serialized, failure-aware path with SIGPIPE protection. EPIPE, EOF, process exit, and `TUNNEL_DOWN` converge on one idempotent loss event for the owning session, so a broken pipe cannot terminate TrailMate or detach another device. The fake-pipe tests exercise those cases without starting Python or contacting tunneld.
 
 The engines are marked `nonisolated final class` so the simulation actor can call them synchronously inside a tick — no per-tick `await` hop. The UI throttle lives in the actor's snapshot-push path: route playback snapshots stay capped at 2 Hz, and active non-playing motion is capped at 10 Hz, because each one re-evaluates the SwiftUI views that show the position or the progress. A playback state that changed inside a tick, and the last position when motion stops, are published without the throttle. The map dot has its own path (see [Map surface](#map-surface)). The backend still receives every SETQ tick at 10 Hz because `setLocationQuiet` is `nonisolated` on `DaemonBridge` (cached pipe handle + serial queue). A `Thread.sleep(forTimeInterval:)` on MainActor will *not* delay SETQ delivery — that was the failure mode the actor split eliminated.
+
+## Local notifications
+
+`AppState` owns `SessionNotifications` on the main actor. A connection event comes from the live backend identity check or a final outcome in `DeviceSession`. Each retry window knows whether it began after wake. `SimulationActor` emits a finish only on a tick that plays the final leg. The separate drift event also writes to the log. No observer derives notifications from playback progress or disconnected state.
+
+Delivery through `LocalNotificationCenter` is serialized so the most recent outcome wins. A connection request uses the phone UDID as its replacement key. Route events have unique request IDs. A notification carries the session UUID and, when attached, the phone UDID. Clicks reopen the single main scene and follow the phone across slots. An offline event selects its original session. A stale alert leaves the selection alone if its target is gone. The delegate rechecks foreground visibility at presentation. Settings reads permission on appearance and activation without requesting it. Automated hosts substitute a center that cannot prompt.
+
+## Sidebar
+
+The `NavigationSplitView` sidebar stacks two native lists. `PinnedDevices` adds the scroll offset to the bottom of the last control to measure its position in the content, since the native list reports at least its viewport height even after rows disappear. While scrolled it holds its maximum height. The cap is set at 46% of the space below the toolbar. The remaining list owns Go to Location through Log. This preserves native selection, hover, row sizing and context menus. The device pane observes connection and selection independently of playback progress. A fixed footer within that cap and a disabled menu line observe the same app-wide sleep flag. Only the device rows scroll above the footer.
 
 ## Map surface
 

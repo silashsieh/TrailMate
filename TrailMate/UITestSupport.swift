@@ -1,5 +1,6 @@
 import Foundation
 import CoreLocation
+import AppKit
 
 #if DEBUG
 // Launch-argument switches for UI tests, DEBUG-only so release builds carry
@@ -63,6 +64,11 @@ nonisolated enum UITestSupport {
     // prompt (see docs/project-plan/testing.md).
     static let mockConnection = ProcessInfo.processInfo.arguments.contains("--uitest-mock-connection")
 
+    // Only for a separately launched, isolated hands-on check with a mock phone.
+    // Neither XCTest suite opts into system assertions or notification prompts.
+    static let manualSystemServices = mockConnection
+        && ProcessInfo.processInfo.arguments.contains("--manual-system-services")
+
     // Opens the Wander sheet at launch (with a synthetic center) so the
     // persistence test doesn't depend on the map long-press flow, which is
     // flaky under XCUITest's alert-interruption handling on CI.
@@ -89,17 +95,31 @@ nonisolated enum UITestSupport {
         sleep: { _ in try await Task.sleep(for: .seconds(86_400)) }
     )
 
+    // AppKit remembers the last size in the app domain, outside the test
+    // suite. Reset it so a minimum-size run cannot shrink subsequent tests.
+    @MainActor
+    static func sizeMainWindow() {
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" }) else { return }
+        var frame = window.frame
+        let top = frame.maxY
+        let minimum = max(window.minSize.height,
+                          window.frameRect(forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).height)
+        frame.size.height = ProcessInfo.processInfo.arguments.contains("--uitest-minimum-window") ? minimum : 700
+        frame.origin.y = top - frame.height
+        window.setFrame(frame, display: true)
+    }
+
     @MainActor
     static func configureFixture(_ app: AppState) {
         if twoDevices {
             let alpha = app.selectedSession
             alpha.deviceName = "Alpha iPhone"
-            alpha.bindConnectedForTesting(udid: "UITEST-ALPHA")
             app.addSession()
             let beta = app.selectedSession
             beta.deviceName = "Beta iPhone"
-            beta.bindConnectedForTesting(udid: "UITEST-BETA")
             Task { @MainActor in
+                await alpha.bindConnectedForTesting(udid: "UITEST-ALPHA", backend: MockSimulationBackend())
+                await beta.bindConnectedForTesting(udid: "UITEST-BETA", backend: MockSimulationBackend())
                 await alpha.loadDrawnRoute([
                     .init(latitude: 25.0339, longitude: 121.5645),
                     .init(latitude: 25.0349, longitude: 121.5655),

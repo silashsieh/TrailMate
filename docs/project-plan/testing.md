@@ -103,14 +103,15 @@ changes only Markdown files or files under `docs/`:
 | `CommandLineToolInstallerTests` | The Settings installer in temporary directories: install, replace, uninstall, an app that was moved, files and links that are not TrailMate's, the absence of an app identity in the tool's entitlements, translocation and disk images, when administrator rights are requested, and argument quoting through the real AppleScript without its privileges clause. |
 | `AppRuntimePathsTests`, `MonotonicTimeSourceTests` | Hosted-process and explicit runtime/defaults isolation, live-path compatibility without writes, and controllable monotonic time. |
 | `AppStateSessionTests`, `DeviceSessionRouteTests` | Session add/remove/selection, joystick and tuning ownership, connected-name tracking, independent routes, offline build/play/stop/save, search success/failure, coordinate copy, and disconnect/re-attach mirroring. Uses fake routing/search/backends and an isolated clipboard writer. |
-| `DeviceDiscoveryServiceTests`, `TunnelBrokerMapTests` | USB/Wi-Fi/malformed/missing discovery rows; fake UDID maps, usbmux preference/fallback, endpoint changes, errors, and controllable timeout. No real lister or localhost tunneld. |
-| `DaemonPipeTests`, `DeviceSessionLossTests`, `DeviceSessionReconnectTests` | Fake pipe READY/reply/timeout/EPIPE/EOF/exit, loss isolation, explicit disconnect and sleep/wake, exact retry/cancel/exhaustion transitions on a manual clock. No real daemon, tunnel, or admin dialog. |
+| `DeviceDiscoveryServiceTests`, `TunnelBrokerMapTests` | USB/Wi-Fi/malformed/missing discovery rows, fake UDID maps, usbmux preference/fallback, endpoint stability as `device-info` arrives, endpoint changes, errors, and controllable timeout. No real lister or localhost tunneld. |
+| `SessionNotificationsTests` | Fake-center permission timing, denial, preference persistence, foreground and teardown suppression, per-phone replacement, click selection and logging errors. |
+| `DaemonPipeTests`, `DeviceSessionLossTests`, `DeviceSessionReconnectTests` | Fake pipe READY/reply/timeout/EPIPE/EOF/exit, loss isolation, explicit disconnect and sleep/wake, exact retry/cancel/exhaustion transitions on a manual clock, notifications for explicit failures and automatic recovery, and silent wake outcomes. No real daemon, tunnel, or admin dialog. |
 | `CoordinateFormatTests` | Direct location entry (epic 027): decimal-degrees `lat, lon` parsing (whitespace/signs accepted, out-of-range and garbage rejected) and the paste-able clipboard formatting round-trip. |
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
 | `RecordingCaptureTests`, `RecordingsLibraryTests`, `RecordingLifecycleTests` | Per-session clean-point capture and monotonic timestamps, temporary-root GPX/index lifecycle, two-device isolation, selected-only visibility, explicit Stop persistence, and quit/removal discard. |
-| `SimulationLoopTests` | Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
-| `SimulationStateBridgeTests` | Applying the same snapshot twice notifies nobody; moving the map dot wakes only readers of `mapCoordinate`. |
+| `SimulationLoopTests`, `AppStateSessionTests` | Activity acquisition and release order, overlapping work, actual movement and five seconds of grace, preference fan-out, session removal and quit. A fake provider replaces system activities in both automated suites. Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Only a natural final leg emits a finish event, including finite loops. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
+| `SimulationStateBridgeTests` | Out-of-order sleep protection updates are ignored. Applying the same snapshot twice notifies nobody; moving the map dot wakes only readers of `mapCoordinate`. |
 | `NavigationEngineDegenerateRouteTests` | Empty, one-point and zero-length routes load safely and never play. |
 | `MapCameraTests`, `MapCoordinatorTests` | Follow, on a real map in a window nobody sees: it survives resizing, insets and movement; ends on pan, zoom, rotation and pitch; drift band, glides that land or miss, overlapping moves, session switches, and the region saved for the next launch. |
 | `MapContentRendererTests` | The map's content is updated by difference: nothing is rebuilt for an equal scene, a new `routeVersion` replaces one line, selection restyles in place, later stops are relabelled. |
@@ -128,6 +129,7 @@ changes only Markdown files or files under `docs/`:
 section and (untouched against a real device — it raises an admin dialog) Connect button.
 Coverage:
 
+- **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app. The height shrinks on Connect and removal, then grows again on Disconnect.
 - **Sidebar log (epic 025).** The Log section exists; forced open via `--uitest-expand-log`
   it shows the View Full Log button. A separate test drives the real disclosure (the
   sidebar's only disclosure triangle — the label text isn't the toggle) to expand/collapse
@@ -151,6 +153,8 @@ Coverage:
   controls, and ⌘W closes it; settings persistence is real — the restore-on-launch toggle is
   flipped, the app fully relaunched, the value asserted, then flipped back; the language
   picker and Wander presets get the same relaunch round-trip.
+- **Notifications.** Verify all five defaults and opt-outs after relaunch, the denied hint and link, and continued mock connection. Both suites use a substitute notification center. Only a separate hands-on launch with a mock phone and `--manual-system-services` can exercise real system services in a test fixture.
+- **Power.** Keep Mac awake defaults on and retains the off choice after relaunch. Offline Play and Stop show and hide the indicator. Two mock attachments share a single line through a toggle change and the first disconnect.
 - **Wander modes (epic 030).** Opened via `--uitest-open-wander`: Random (the factory
   default) shows the duration presets and no spacing field; selecting Sweeping hides duration,
   reveals lane spacing at its 70 m default, keeps the shared radius, and leaves Start enabled
@@ -200,12 +204,16 @@ beside a personal TrailMate instance.
   log collapsed by default and persists the choice, so "View Full Log" only renders when
   expanded; the hook makes it deterministically present without mutating the persisted
   `sidebarLogExpanded` preference.
+- `--uitest-notifications-denied` supplies a denied permission state without calling macOS.
+- `--uitest-minimum-window` sizes the main window to its AppKit minimum for sidebar checks.
 - `--uitest-two-devices`, `--uitest-offline-route`, `--uitest-reconnecting`, and
   `--uitest-saved-route-drag` seed only the isolated test runtime. The recovery clock is parked
   so cancellation needs no real five-second polling delay.
 
 Query gotcha for future tests: SwiftUI exposes sidebar headers/buttons as accessibility
 *labels* but Form/row `Text`s as *values* — match the latter with a `value ==` predicate.
+
+For hands-on power and notification checks only, add `--manual-system-services` to an isolated DEBUG launch with `--uitest --uitest-mock-connection`, the two explicit test environment variables and a dedicated fixed suite. This opts into real system activities and local notifications. Connecting the mock phone or enabling an alert can trigger macOS notification permission. Filter `pmset -g assertions` by the isolated app PID. Keep this flag out of XCTest.
 
 ## CPU gate (map work)
 

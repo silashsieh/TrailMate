@@ -4,6 +4,7 @@
 |-----------------|-------------------------------------------------------|-------------------------------------------------------|
 |Language (host)  |Swift 6                                                |Modern concurrency, strict typing                      |
 |UI               |SwiftUI                                                |Native, fast iteration, no AppKit boilerplate          |
+|Local notifications|UserNotifications.framework                          |Native on-device delivery without push or a server      |
 |Map              |MapKit + MKDirections                                  |Free, no API key, built-in routing                     |
 |Joystick input   |GameController.framework                               |First-party, supports MFi / DualShock / Xbox / Joy-Cons|
 |IPC              |Process + pipe (stdin/stdout to the Python daemon)     |Standard, well-documented                              |
@@ -22,7 +23,7 @@
 - macOS 26.4 (Tahoe / "26") on Apple Silicon
 - iOS 26.4 on a paired iPhone with Developer Mode enabled
 - Xcode 26.x
-- Python 3.15.3 (bundled, pinned in `packaging/build.sh`), pymobiledevice3 11.83.0 and all its dependencies (locked with hashes in `packaging/requirements.txt`)
+- Python 3.15.3 (bundled, pinned in `packaging/build.sh`), pymobiledevice3 11.84.0 and all its dependencies (locked with hashes in `packaging/requirements.txt`)
 - Sparkle 2.9.6 and swift-argument-parser 1.8.2 (exact Swift Package pins)
 
 ## References

@@ -2,7 +2,7 @@
 type: epic
 id: 046
 title: Pin the sidebar Devices section to the top while scrolling
-status: open
+status: in-progress
 milestone: v2.5.0
 issue: 70
 opened: 2026-08-18
@@ -40,11 +40,11 @@ so which device is selected and how its connection is doing is always visible.
 
 ## Stories
 
-- [ ] Lift the Devices section out of the scrolling `List` into a pinned header above it (or an
+- [x] Lift the Devices section out of the scrolling `List` into a pinned header above it (or an
       equivalent pinned-header construct), keeping its current rows and behavior.
-- [ ] Preserve today's interactions: row selection binds the control surface, context menus,
+- [x] Preserve today's interactions: row selection binds the control surface, context menus,
       Add Device, and the collapsed-log default ([[025-collapse-log-default]]).
-- [ ] Keep it sane at small window heights — the pinned header must not crowd out the scrollable
+- [x] Keep it sane at small window heights — the pinned header must not crowd out the scrollable
       area.
 
 ## Open questions
@@ -56,12 +56,17 @@ so which device is selected and how its connection is doing is always visible.
 
 ## Decisions made along the way
 
+- Use two native sidebar lists with a divider. Measure the upper list without counting the toolbar twice, and limit it to 46% of available height. At the observed 272-point window minimum, eight slots and the lower controls both scroll independently.
+- The UI fixture restores ordinary test launches to 700 points because AppKit saves window geometry outside the injected defaults suite.
+
 ## Bugs / follow-ups found while building
+
+- The native list kept the previous height when Connect removed the picker. Measure the last control, excluding the toolbar inset, so the pane can shrink again after connection, recovery or removal.
 
 ## Acceptance criteria
 
-- [ ] Scrolling the sidebar to the bottom keeps the Devices section and connection status
+- [x] Scrolling the sidebar to the bottom keeps the Devices section and connection status
       visible.
-- [ ] Selecting a device, Add Device, and the per-row context menus behave as before.
-- [ ] The pinned area does not overlap or clip the sections below at the minimum window height.
-- [ ] Existing sidebar UI tests still pass (log collapsed by default, saved-item selection).
+- [x] Selecting a device, Add Device, and the per-row context menus behave as before.
+- [x] The pinned area does not overlap or clip the sections below at the minimum window height.
+- [x] Existing sidebar UI tests still pass (log collapsed by default, saved-item selection).

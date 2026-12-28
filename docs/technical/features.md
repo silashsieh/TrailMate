@@ -7,7 +7,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 ### Connection & device discovery
 
 - USB and Wi-Fi devices enumerated by `PythonDaemon/tm_list_devices.py` (uses `usbmux.list_devices` + `bonjour.browse_remoted` from pymobiledevice3). For each discovered UDID the lister opens a lockdown client (`autopair=False`) to read `DeviceName`, so the picker labels devices with their iOS-set name; falls back to the UDID suffix when lockdown isn't reachable (unpaired or pure-remoted only).
-- **Simultaneous multi-device (epic 012).** Connect and drive several paired iPhones at once. A sidebar device *switcher* lists one row per device (color-coded, with status); selecting a row binds the shared control surface — route planner, playback bar, joystick — to that device. "Add Device" opens another slot. The map shows every connected device's route + simulated dot in its own color, with the selected device emphasized. Designed for *a few* devices (each is an independent 10 Hz loop + daemon), not dozens.
+- **Simultaneous multi-device (epic 012).** Connect and drive several paired iPhones at once. The Devices section stays above the other sidebar controls as they scroll. In short windows or with many devices it scrolls independently. The device *switcher* lists one row per device (color-coded, with status); selecting a row binds the shared control surface — route planner, playback bar, joystick — to that device. "Add Device" opens another slot. The map shows every connected device's route + simulated dot in its own color, with the selected device emphasized. Designed for *a few* devices (each is an independent 10 Hz loop + daemon), not dozens.
 - `TunnelBroker` opens one privileged `pymobiledevice3 remote tunneld` (`PythonDaemon/tm_tunneld.sh`) via `osascript … with administrator privileges` — **one auth dialog per session, N tunnels**, with hot-plug and promptless sleep/wake recovery. Each device's RSD endpoint is resolved fresh from tunneld's HTTP API at connect (the address+port are ephemeral — tunneld reassigns them on every (re)establishment), keyed by the stable UDID. Teardown on quit/host-death force-kills the daemon (SIGTERM → grace → SIGKILL) so a tunneld wedged on an active tunnel can't leak (epic 032); as a backstop, a fresh launch also reclaims any leftover via tunneld's `/shutdown` before binding (epic 031, best-effort).
 - Each connected device runs its own `tm_daemon.py`; commands route to a device by its bound UDID end-to-end, so a command for one device never reaches another.
 - macOS sleep (`NSWorkspace.willSleepNotification`) releases every live DVT connection. An armed session starts a fresh recovery window after wake when automatic reconnect is enabled; otherwise it remains available for manual Connect.
@@ -115,6 +115,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - Standard macOS `Settings` scene (⌘, / app menu → Settings…) holding the set-and-forget
   preferences: GPS noise σ and "Restore last location on launch". Changing σ applies live to
   an active session.
+- **Power → Keep Mac awake while simulating** defaults to on. A connection, playback, recording or joystick movement keeps the Mac from going to sleep automatically, even offline. Steering counts for five seconds after the last movement. Turning this off allows idle sleep immediately across all sessions. The Devices footer and the menu bar menu show one “Keeping Mac awake” line whenever any session holds off idle sleep. The display can still sleep, and closing the lid or choosing Sleep still puts the Mac to sleep.
 - The sidebar holds only live route/session controls. Transport mode and custom km/h stay in
   the Route section: they're per-route choices that drive the MKDirections transport type and
   cap joystick speed.
@@ -173,10 +174,16 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 - It starts and lists its tools while TrailMate is closed. A closed app, disabled AI control, a device that is not connected, or a wrong argument is a tool result marked as an error, with the next step to take.
 - Tool calls run in order, and one that is cancelled before its turn is never sent. Read-only and destructive tools are marked as such, so a client can ask before `disconnect`, `route`, and `clear`.
 
+### Local notifications
+
+Settings → Notifications controls five kinds of macOS alerts. Only **Connection lost** starts on. It covers an unexpected drop and a final alert if automatic recovery gives up or needs authorization. **Reconnected** reports a successful retry. **Connection failed** reports the final failure of a manual connection. **Route finished** covers the last leg of a route or its final loop. **Route stopped** reports an automatic stop after drifting over 200 m for 10 seconds.
+
+TrailMate asks for permission when you enable a category or first connect successfully with at least one category on. If all categories are off, connecting skips the prompt. If access is denied, the controls and log continue working and Settings links to System Settings. Alerts stay silent while the main window is active and visible, during sleep and its recovery, and for user actions such as Stop or Disconnect. Background use, a closed window and Settings alone can receive alerts. Each connection update replaces the previous one for that phone. Click an alert to reopen the window and select the phone or offline session if it is still available.
+
 ### Menu bar & background mode (epic 021)
 
 - A `MenuBarExtra` shows a live status summary (connected device name + connection + playback/recording) and quick actions (Pause/Resume/Stop, Disconnect, Open TrailMate, Quit), so the app stays controllable with the main window closed. The name is truncated to keep the summary compact and tracks the active session under multi-device.
-- Closing the main window keeps the app — and the simulation + AI socket — alive: `applicationShouldTerminateAfterLastWindowClosed = false`, a single reopenable `Window(id:"main")`, and a dynamic activation policy (`.regular` with a window, `.accessory` when closed, configurable via a Dock toggle, with a guard so the app can never be left both icon-less and window-less). The App Nap activity token is connection-scoped, so a windowless app keeps simulating.
+- Closing the main window keeps the app — and the simulation + AI socket — alive: `applicationShouldTerminateAfterLastWindowClosed = false`, a single reopenable `Window(id:"main")`, and a dynamic activation policy (`.regular` with a window, `.accessory` when closed, configurable via a Dock toggle, with a guard so the app can never be left both icon-less and window-less). Active sessions keep simulating with the window closed.
 
 ### Localization
 

@@ -44,6 +44,19 @@ struct SimulationStateBridgeTests {
         }
     }
 
+    @Test func delayedSleepTransitionsCannotOverwriteANewerValue() throws {
+        try withBridge { bridge in
+            bridge.applySleepProtection(false, revision: 2)
+            #expect(!fires({ _ = bridge.preventsIdleSleep }) {
+                bridge.applySleepProtection(true, revision: 1)
+            })
+            #expect(!bridge.preventsIdleSleep)
+            bridge.applySleepProtection(true, revision: 3)
+            bridge.applySleepProtection(false, revision: 2)
+            #expect(bridge.preventsIdleSleep)
+        }
+    }
+
     @Test func isSameComparesBothAxesAndNil() {
         let sameLatitude = CLLocationCoordinate2D(latitude: taipei.latitude, longitude: 0)
         let sameLongitude = CLLocationCoordinate2D(latitude: 0, longitude: taipei.longitude)

@@ -39,6 +39,42 @@ struct AppStateSessionTests {
         await h.finish()
     }
 
+    @Test func sleepPolicyCoversEverySessionAndSurvivesSelectionAndRemoval() async throws {
+        let h = try SessionWorkflowHarness()
+        let app = h.app
+        let a = app.selectedSession
+        #expect(app.keepMacAwake)
+        #expect(!app.preventsIdleSleep)
+        await a.sim.startRecording()
+        app.keepMacAwake = false
+        app.addSession()
+        let b = app.selectedSession
+        await b.sim.startRecording()
+        #expect(await h.eventually { a.simState.isRecording && b.simState.isRecording && !app.preventsIdleSleep })
+        #expect(!app.defaults.bool(forKey: "keepMacAwake"))
+        app.keepMacAwake = true
+        #expect(await h.eventually { a.simState.preventsIdleSleep && b.simState.preventsIdleSleep })
+        app.removeSession(b)
+        #expect(await h.eventually { !b.simState.preventsIdleSleep && app.preventsIdleSleep })
+        await h.finish()
+        #expect(await h.eventually { !app.preventsIdleSleep })
+    }
+
+    @Test func awakeIndicatorFollowsTheLastAttachmentRegardlessOfSelection() async throws {
+        let h = try SessionWorkflowHarness()
+        let a = h.app.selectedSession
+        await a.bindConnectedForTesting(udid: "A", backend: MockSimulationBackend())
+        h.app.addSession()
+        let b = h.app.selectedSession
+        #expect(await h.eventually { h.app.preventsIdleSleep && !b.simState.preventsIdleSleep })
+        await b.bindConnectedForTesting(udid: "B", backend: MockSimulationBackend())
+        await a.disconnect()
+        #expect(await h.eventually { !a.simState.preventsIdleSleep && h.app.preventsIdleSleep })
+        await b.disconnect()
+        #expect(await h.eventually { !h.app.preventsIdleSleep })
+        await h.finish()
+    }
+
     @Test func tuningSeedsNewSessionAndFansOutLaterChanges() async throws {
         let h = try SessionWorkflowHarness()
         let a = h.app.selectedSession

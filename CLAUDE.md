@@ -31,8 +31,8 @@ If a task touches the daemon protocol, coordinate math, or the concurrency split
 
 ## Standing constraints
 
-- **Single user, no cloud — multi-iPhone is in scope.** One Mac, one owner; simultaneous multi-device simulation is a goal since the 2026-06-01 [scope.md](docs/project-plan/scope.md) revision (epic 012). Still no multi-tenant features, telemetry, or cloud sync.
-- **No iOS app.** Everything runs on the Mac; no sideloaded code on the iPhone.
+- **Personal tool, no service of our own — multi-iPhone is in scope.** Each user controls their own devices; simultaneous multi-device simulation is a goal since the 2026-06-01 [scope.md](docs/project-plan/scope.md) revision (epic 012). Still no servers, accounts, multi-tenant features or telemetry. The one cloud exception, planned since 2026-12-29, is a user's own iCloud account carrying their saved library between their own devices ([epic 051](docs/project-plan/epics/051-icloud-library-sync.md)).
+- **The iPhone app is a separate product and starts with an experiment.** Since the 2026-12-29 [scope.md](docs/project-plan/scope.md) revision an iPhone app is a long-term goal ([epic 050](docs/project-plan/epics/050-iphone-app.md)), for invited TestFlight testers only. Do not build it before the experiment's findings are written. The Mac app must keep working with nothing installed on the iPhone. Copy no code from StikDebug (AGPL-3.0). A pairing file is a key to someone's phone: never sync, export, log or commit one.
 - **iOS 17+ minimum.** No fallback paths for older iOS.
 - **One auth dialog per session is acceptable.** A packaged privileged helper is separate work; do not expand a task into that migration unless explicitly asked.
 - **No anti-detection.** `CLLocationSourceInformation.isSimulatedBySoftware` is true and stays true.

@@ -38,6 +38,13 @@ LIMIT 10
 Dataview can't render on GitHub, so here's the current picture in prose. Keep it loosely in
 sync at release cuts; the epic files remain authoritative.
 
+- **Scheduled (v2.6.0) — Pass it on:**
+  [049 — Share saved locations and routes as files](epics/049-share-saved-items.md) (#41).
+  Build plan: [v2.6.0-design](v2.6.0-design.md).
+- **Scheduled (v3.0.0) — TrailMate for iPhone:**
+  [050 — TrailMate for iPhone](epics/050-iphone-app.md), which starts with an experiment beside v2.6.0,
+  and [051 — One library through iCloud](epics/051-icloud-library-sync.md). The experiment decides
+  whether they go on. Both follow the scope change of 2026-12-29 ([scope](scope.md)).
 - **Published stable (v2.5.0 — 2026-12-29) — Long sessions you can leave alone:**
   [048 — Keep the Mac awake during offline simulation, with an off switch](epics/048-wake-assertion-coverage.md) (#74),
   [046 — Pin the sidebar Devices section](epics/046-pin-sidebar-devices-section.md) (#70),
@@ -46,7 +53,7 @@ sync at release cuts; the epic files remain authoritative.
   (build plan: [v2.5.0-design](v2.5.0-design.md)). The
   [release](https://github.com/silashsieh/TrailMate/releases/tag/v2.5.0) also gives each command
   connection its own thread, so `trailmate` and MCP clients get an answer on a busy Mac, and updates
-  pymobiledevice3 to 11.84.0. Nothing is scheduled after it.
+  pymobiledevice3 to 11.84.0.
 - **Published stable (v2.4.1 — 2026-12-24) — Bundled Python runtime:**
   pymobiledevice3 11.83.0 and Python 3.15.3, with every library locked, so a release contains what was
   tested ([release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.1)). The owner updated on

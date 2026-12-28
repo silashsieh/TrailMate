@@ -23,5 +23,9 @@ SORT status ASC, id ASC
   [roadmap](roadmap.md). 043's gating question (reverse the "the user clicks Connect" design) was
   answered: retry is armed between an explicit Connect and an explicit Disconnect, with ten attempts
   each beginning after a five-second post-failure delay.
-- **Open inbox items with no epic yet:** #41 (share saved locations & routes — parked pending a
-  [scope.md](scope.md) decision on file-export vs cloud sync).
+- **Scheduled on 2026-12-29:** #41 became [049](epics/049-share-saved-items.md) in v2.6.0. The scope
+  question was answered: a copy goes out as a file, and iCloud only syncs a user's own library
+  ([051](epics/051-icloud-library-sync.md)).
+- **Open inbox items with no epic yet:** none.
+- **Ideas not triaged yet:** mounting the developer disk image from the app, and commands for wandering
+  and for playing a saved route by name.

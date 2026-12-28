@@ -38,12 +38,15 @@ LIMIT 10
 Dataview can't render on GitHub, so here's the current picture in prose. Keep it loosely in
 sync at release cuts; the epic files remain authoritative.
 
-- **Scheduled (v2.5.0) — Long sessions you can leave alone:**
+- **Published stable (v2.5.0 — 2026-12-29) — Long sessions you can leave alone:**
   [048 — Keep the Mac awake during offline simulation, with an off switch](epics/048-wake-assertion-coverage.md) (#74),
   [046 — Pin the sidebar Devices section](epics/046-pin-sidebar-devices-section.md) (#70),
-  [045 — "Keeping Mac awake" indicator](epics/045-keep-awake-indicator.md) (#73),
-  [044 — macOS system notifications](epics/044-system-notifications.md) (#71).
-  Build plan: [v2.5.0-design](v2.5.0-design.md).
+  [045 — "Keeping Mac awake" indicator](epics/045-keep-awake-indicator.md) (#73) and
+  [044 — macOS system notifications](epics/044-system-notifications.md) (#71) are done
+  (build plan: [v2.5.0-design](v2.5.0-design.md)). The
+  [release](https://github.com/silashsieh/TrailMate/releases/tag/v2.5.0) also gives each command
+  connection its own thread, so `trailmate` and MCP clients get an answer on a busy Mac, and updates
+  pymobiledevice3 to 11.84.0. Nothing is scheduled after it.
 - **Published stable (v2.4.1 — 2026-12-24) — Bundled Python runtime:**
   pymobiledevice3 11.83.0 and Python 3.15.3, with every library locked, so a release contains what was
   tested ([release](https://github.com/silashsieh/TrailMate/releases/tag/v2.4.1)). The owner updated on

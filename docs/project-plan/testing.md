@@ -1,6 +1,15 @@
 # Testing Strategy
 
-**Status (2026-12-24, evening):** v2.4.1/build 16 is published from `5c54cb3`. It changes only the
+**Status (2026-12-29):** v2.5.0/build 17 is published from `033ebc3`. The build, 442 unit tests and all
+26 active UI tests passed on that commit in
+[CI run 52331199225](https://github.com/silashsieh/TrailMate/actions/runs/52331199225); one older drag test
+stays skipped. That run finished after the merge: GitHub had no runner for the PR's unit and UI jobs twice,
+and the owner decided to merge. The public DMG's signature and notarization were verified, it contains
+exactly the 96 locked libraries, and the live update feed offers it. The owner tested a build and reported
+that all feature tests pass. That is a general confirmation, not a row-by-row pass of L01 to L08 in the
+[manual smoke plan](../../TrailMateTests/ManualSmokeTestPlan.md).
+
+**Earlier (2026-12-24, evening):** v2.4.1/build 16 is published from `5c54cb3`. It changes only the
 bundled Python runtime. The PR's build, unit and UI checks passed on the same code, and a real iPhone
 18 Pro followed teleport, playback, steering, a reconnect and the `trailmate` command. The public app
 contains exactly the 96 libraries locked in `packaging/requirements.txt`. Not tested with this build:

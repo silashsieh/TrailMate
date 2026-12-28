@@ -2,11 +2,11 @@
 type: epic
 id: 045
 title: Show a "keeping Mac awake" indicator while connected
-status: in-progress
+status: done
 milestone: v2.5.0
 issue: 73
 opened: 2026-08-18
-shipped:
+shipped: 2026-12-29
 tags: [ui, power, connection]
 ---
 
@@ -58,6 +58,9 @@ stop running `caffeinate` themselves.
 
 ## Decisions made along the way
 
+- **Shipped in v2.5.0 and accepted by the owner (2026-12-29).** On 2026-12-28 the owner tested a build,
+  reported that all feature tests pass, and approved the release. The box still
+  open below was not checked against `pmset` with a real device.
 - The footer stays outside the device list and within its height limit, so it remains visible while either pane scrolls. The contents of the device rows reserve the same nine-point disclosure gutter as the lower list. The selection background still spans the row.
 - Mock attachments and offline simulation matched PID-filtered assertions. With the main window closed, the menu showed the disabled line in English and Traditional Chinese. Open TrailMate brought the window back in both languages. A real phone and VoiceOver remain manual checks.
 

@@ -2,11 +2,11 @@
 type: epic
 id: 048
 title: Keep the Mac awake during offline simulation, with an off switch
-status: in-progress
+status: done
 milestone: v2.5.0
 issue: 74
 opened: 2026-12-28
-shipped:
+shipped: 2026-12-29
 tags: [power, simulation, settings]
 ---
 
@@ -54,6 +54,9 @@ this off.
 
 ## Decisions made along the way
 
+- **Shipped in v2.5.0 and accepted by the owner (2026-12-29).** On 2026-12-28 the owner tested a build,
+  reported that all feature tests pass, and approved the release. The boxes still
+  open below were not checked against `pmset` with a real device.
 - The existing aggregator checks the five-second deadline only after movement. The bridge receives a separate idle sleep flag on changes, independent of throttled position snapshots.
 - Automated hosts substitute an inert provider. A separate manual mock launch exercises the system assertion without a physical connection.
 

@@ -44,7 +44,7 @@ version (see `LICENSING.md`).
 | pmd-pytcp | 0.3.9 | **GPL-3.0-or-later** |
 | pygnuutils | 0.1.1 | **GPL-3.0-or-later** |
 | pyiosbackup | 0.2.4 | **GPL-3.0-or-later** |
-| pymobiledevice3 | 11.83.0 | **GPL-3.0-or-later** |
+| pymobiledevice3 | 11.84.0 | **GPL-3.0-or-later** |
 | pylzss | 0.3.9 | LGPL-3.0 |
 | certifi | 2026.11.20 | MPL-2.0 |
 
@@ -70,7 +70,7 @@ All compatible with conveying the aggregate under GPL-3.0-or-later.
 | bpylist2 | 4.1.1 | MIT |
 | bytestruct | 0.3.0 | MIT |
 | cffi | 2.1.1 | MIT-0 |
-| chardet | 7.7.0 | 0BSD |
+| chardet | 7.8.0 | 0BSD |
 | charset-normalizer | 3.5.3 | MIT |
 | click | 8.5.1 | BSD-3-Clause |
 | construct | 2.10.70 | MIT |
@@ -82,7 +82,7 @@ All compatible with conveying the aggregate under GPL-3.0-or-later.
 | developer_disk_image | 0.4.0 | MIT |
 | enum-compat | 0.0.3 | MIT |
 | executing | 2.3.0 | MIT |
-| fastapi | 0.168.4 | MIT |
+| fastapi | 0.168.5 | MIT |
 | h11 | 0.16.0 | MIT |
 | hyperframe | 6.2.1 | MIT |
 | idna | 3.22 | BSD-3-Clause |
@@ -110,14 +110,14 @@ All compatible with conveying the aggregate under GPL-3.0-or-later.
 | pure_eval | 0.2.4 | MIT |
 | pycparser | 3.12 | BSD-3-Clause |
 | pycrashreport | 2.14.0 | MIT |
-| pycryptodome | 4.8.0 | BSD-2-Clause AND Unlicense AND MIT |
+| pycryptodome | 4.8.1 | BSD-2-Clause AND Unlicense AND MIT |
 | pydantic | 2.14.4 | MIT |
 | pydantic_core | 2.50.5 | MIT |
 | Pygments | 2.21.1 | BSD-2-Clause |
 | pyimg4 | 0.8.9 | MIT |
 | pykdebugparser | 1.10.2 | MIT |
 | python-dateutil | 4.0.0 | Apache-2.0 OR BSD-3-Clause |
-| python-dotenv | 1.2.4 | BSD-3-Clause |
+| python-dotenv | 1.2.5 | BSD-3-Clause |
 | python-pcapng | 2.1.1 | Apache-2.0 |
 | pytun-pmd3 | 3.0.3 | MIT (bundled LICENSE; PyPI classifier mislabels it GPLv3) |
 | qh3 | 1.9.4 | BSD-3-Clause |
@@ -130,7 +130,7 @@ All compatible with conveying the aggregate under GPL-3.0-or-later.
 | starlette | 1.11.2 | BSD-3-Clause |
 | termcolor | 3.4.0 | MIT |
 | traitlets | 5.16.1 | BSD-3-Clause |
-| typer | 0.29.5 | MIT |
+| typer | 0.30.1 | MIT |
 | typer-injector | 0.3.0 | MIT |
 | typing-inspection | 0.4.5 | MIT |
 | typing_extensions | 4.16.0 | PSF-2.0 |

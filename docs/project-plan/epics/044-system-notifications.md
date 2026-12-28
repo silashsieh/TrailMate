@@ -2,11 +2,11 @@
 type: epic
 id: 044
 title: macOS system notifications for background-relevant events
-status: in-progress
+status: done
 milestone: v2.5.0
 issue: 71
 opened: 2026-08-18
-shipped:
+shipped: 2026-12-29
 tags: [ux, notifications, lifecycle]
 ---
 
@@ -60,6 +60,8 @@ without becoming noisy when the app is right there in front of them.
 
 ## Decisions made along the way
 
+- **Shipped in v2.5.0 and accepted by the owner (2026-12-29).** On 2026-12-28 the owner tested a build,
+  reported that all feature tests pass, and approved the release.
 - A click follows the phone if it has moved to another slot. Offline routes use the session ID. When the target is gone, reopen the window and preserve the current selection.
 - Use a stable connection identifier per phone and serialize delivery. Route events remain separate. A finite repeat finishes once on the final leg, as specified in [[v2.5.0-design]].
 

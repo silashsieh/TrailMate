@@ -2,11 +2,11 @@
 type: epic
 id: 046
 title: Pin the sidebar Devices section to the top while scrolling
-status: in-progress
+status: done
 milestone: v2.5.0
 issue: 70
 opened: 2026-08-18
-shipped:
+shipped: 2026-12-29
 tags: [ui, sidebar, connection]
 ---
 
@@ -56,6 +56,8 @@ so which device is selected and how its connection is doing is always visible.
 
 ## Decisions made along the way
 
+- **Shipped in v2.5.0 and accepted by the owner (2026-12-29).** On 2026-12-28 the owner tested a build,
+  reported that all feature tests pass, and approved the release.
 - Use two native sidebar lists with a divider. Measure the upper list without counting the toolbar twice, and limit it to 46% of available height. At the observed 272-point window minimum, eight slots and the lower controls both scroll independently.
 - The UI fixture restores ordinary test launches to 700 points because AppKit saves window geometry outside the injected defaults suite.
 

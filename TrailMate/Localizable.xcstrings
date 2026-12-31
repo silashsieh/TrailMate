@@ -395,12 +395,32 @@
         }
       }
     },
+    "Can’t Export GPX": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法匯出 GPX"
+          }
+        }
+      }
+    },
     "Can’t Open File": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "無法開啟檔案"
+          }
+        }
+      }
+    },
+    "Can’t Share Items": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法分享項目"
           }
         }
       }
@@ -435,12 +455,32 @@
         }
       }
     },
+    "Check the names and coordinates, then try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認名稱和座標是否正確，再試一次。"
+          }
+        }
+      }
+    },
     "Choose Connect to authorize access to %@.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "請按「連線」以授權存取 %@。"
+          }
+        }
+      }
+    },
+    "Choose another folder or check available disk space and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請改用其他檔案夾，或確認磁碟空間足夠後再試一次。"
           }
         }
       }
@@ -831,6 +871,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "匯出 GPX"
+          }
+        }
+      }
+    },
+    "Export as GPX…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出為 GPX…"
           }
         }
       }
@@ -1823,6 +1873,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "選擇…"
+          }
+        }
+      }
+    },
+    "Share…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享…"
           }
         }
       }

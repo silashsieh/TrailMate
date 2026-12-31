@@ -20,10 +20,32 @@ nonisolated enum GPXService {
         return delegate.coordinates
     }
 
-    static func generate(coordinates: [CLLocationCoordinate2D], speedMPS: Double, startTime: Date = Date()) -> String {
+    static func generate(item: LibraryItem) -> String {
+        switch item {
+        case .location(let point):
+            return generate(coordinates: [point.coordinate], speedMPS: 1, name: point.name)
+        case .route(let route):
+            let kmh = route.transportMode.fixedSpeedKmh ?? max(0.1, route.customSpeedKmh ?? 0.1)
+            return generate(coordinates: route.clCoordinates, speedMPS: kmh / 3.6, name: route.name)
+        }
+    }
+
+    static func generate(
+        coordinates: [CLLocationCoordinate2D], speedMPS: Double, startTime: Date = Date(), name: String? = nil
+    ) -> String {
         let formatter = ISO8601DateFormatter()
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         xml += "<gpx version=\"1.1\" creator=\"TrailMate\">\n"
+
+        let title = name.map { value in
+            value.components(separatedBy: .controlCharacters).joined(separator: " ")
+                .replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+        }
+        if let title, coordinates.count > 1 {
+            xml += "  <metadata><name>\(title)</name></metadata>\n"
+        }
 
         var time = startTime
         var prev: CLLocationCoordinate2D?
@@ -37,6 +59,9 @@ nonisolated enum GPXService {
 
             xml += "  <wpt lat=\"\(coord.latitude)\" lon=\"\(coord.longitude)\">\n"
             xml += "    <time>\(formatter.string(from: time))</time>\n"
+            if let title, coordinates.count == 1 {
+                xml += "    <name>\(title)</name>\n"
+            }
             xml += "  </wpt>\n"
             prev = coord
         }

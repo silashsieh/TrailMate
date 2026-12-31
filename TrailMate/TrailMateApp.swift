@@ -14,6 +14,7 @@ struct TrailMateApp: App {
 
     init() {
         let configuration = AppProcessConfiguration.current
+        Task.detached(priority: .background) { LibraryShareFiles.current.removeExpired() }
         _appState = State(initialValue: AppState(
             defaults: configuration.defaults,
             runtimePaths: configuration.runtimePaths

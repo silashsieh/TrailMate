@@ -53,6 +53,11 @@ TrailMate/
 │   ├── RecorderService.swift          # session recording: GPX files + index
 │   ├── RouteMath.swift                # polyline helpers (segment joining, distances)
 │   ├── RouteStop.swift                # intermediate-stop model for the route planner
+│   ├── LibraryImport.swift            # queues files for read-only previews
+│   ├── LibraryPreview.swift           # duplicate and distance snapshot
+│   ├── LibraryPreviewView.swift       # keyboard-accessible selection and confirmation
+│   ├── LibraryExportMenu.swift        # system sharing and GPX save panel
+│   ├── LibraryShareFiles.swift        # temporary names, files and expiry
 │   ├── SavedRoutesStore.swift         # per-route JSON persistence under Application Support
 │   ├── SettingsView.swift             # Settings window (⌘,): set-and-forget preferences
 │   ├── SimulatedPositionPersistence.swift  # red-dot persistence + launch-restore preference
@@ -275,6 +280,12 @@ subdirectory off the main actor. It then merges with both current lists, prepare
 preference, moves the route files, writes the order sidecar last and publishes the changes
 without another suspension. A write error removes the new route files and
 leaves the preference alone.
+
+`LibraryExportMenu` prepares the shared file on demand off the main actor. An explicit
+`NSSharingServicePicker` takes the resulting file URL so a validation or disk error can be shown
+before a service is chosen. Each share uses a private temporary subdirectory and a sanitized
+name. A 24-hour delay lets services finish reading the URL. The next launch also collects expired
+directories. Saved-item GPX export uses the same waypoint and time generation as planner export.
 
 ## Sidebar
 

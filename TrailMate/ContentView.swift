@@ -767,8 +767,9 @@ private struct SavedLocationsSection: View {
 
         ForEach(appState.savedLocationCategories.map(SavedFolder.locations), id: \.self) { folder in
             let category = folder.name
-            Section(category) {
-                ForEach(appState.savedWaypoints.filter { $0.category == category }) { waypoint in
+            let members = appState.savedWaypoints.filter { $0.category == category }
+            Section {
+                ForEach(members) { waypoint in
                     SavedLocationRow(waypoint: waypoint)
                         .draggable(SavedItemDragPayload.waypoint(waypoint.id))
                         .accessibilityIdentifier("saved-waypoint-\(waypoint.id.uuidString)")
@@ -777,6 +778,13 @@ private struct SavedLocationsSection: View {
                     let waypoints = appState.savedWaypoints.filter { $0.category == category }
                     moveWaypoints(payloads, to: destination, in: waypoints, category: category)
                 }
+            } header: {
+                Text(verbatim: category)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        LibraryExportMenu(file: LibraryFile(folder: category, items: members.map(LibraryItem.location)))
+                    }
             }
         }
     }
@@ -840,6 +848,8 @@ private struct SavedLocationRow: View {
             if !focused && isRenaming { commitRename() }
         }
         .contextMenu {
+            LibraryExportMenu(file: LibraryFile(items: [.location(waypoint)]))
+            Divider()
             Button("Rename") { beginRename() }
             CategoryMenu(
                 categories: appState.savedLocationCategories,
@@ -936,8 +946,9 @@ private struct SavedRoutesSection: View {
 
         ForEach(appState.savedRouteCategories.map(SavedFolder.routes), id: \.self) { folder in
             let category = folder.name
-            Section(category) {
-                ForEach(appState.savedRoutes.routes.filter { $0.category == category }) { route in
+            let members = appState.savedRoutes.routes.filter { $0.category == category }
+            Section {
+                ForEach(members) { route in
                     SavedRouteRow(route: route)
                         .draggable(SavedItemDragPayload.route(route.id))
                         .accessibilityIdentifier("saved-route-\(route.id.uuidString)")
@@ -946,6 +957,13 @@ private struct SavedRoutesSection: View {
                     let routes = appState.savedRoutes.routes.filter { $0.category == category }
                     moveRoutes(payloads, to: destination, in: routes, category: category)
                 }
+            } header: {
+                Text(verbatim: category)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        LibraryExportMenu(file: LibraryFile(folder: category, items: members.map(LibraryItem.route)))
+                    }
             }
         }
     }
@@ -1003,6 +1021,8 @@ private struct SavedRouteRow: View {
         .contextMenu {
             Button("Load") { appState.loadSavedRoute(route, autoPlay: false) }
             Button("Replay") { appState.loadSavedRoute(route, autoPlay: true) }
+            LibraryExportMenu(file: LibraryFile(items: [.route(route)]))
+            Divider()
             Button("Rename") { beginRename() }
             CategoryMenu(
                 categories: appState.savedRouteCategories,

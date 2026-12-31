@@ -39,19 +39,20 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 - [x] A versioned `.trailmate` file that holds one or more locations and routes.
 - [x] The saved-item models, the file format and GPX live in code without AppKit, so that the iPhone
       app can compile the same files.
-- [ ] Share… in the menu of a location, a route and a folder, through the system share menu.
-- [ ] Export as GPX… for a location and a route, with their names, for other apps.
+- [x] Share… in the menu of a location, a route and a folder, through the system share menu.
+- [x] Export as GPX… for a location and a route, with their names, for other apps.
 - [x] Open a `.trailmate` file by double-click, by dropping it on the sidebar, or with
       File > Import…. It also works while the window is closed.
 - [x] A preview before anything is added: what is in the file, with a checkbox per item.
 - [x] Reject damaged, oversized and newer files with a message that says what to do.
-- [ ] English and zh-Hant.
+- [x] English and zh-Hant.
 
 ## Decisions made along the way
 
 - **System share menu.** A SwiftUI `ShareLink` with a local file URL in the saved route's
   context menu opens the system picker on macOS. The row stays in place and the route stays
-  unloaded. Keep the same interaction for locations and folder headers.
+  unloaded. The finished menus use `NSSharingServicePicker` to surface file creation errors
+  before offering the same services.
 - **A file, not an iCloud share link** (2026-12-29). A CloudKit share gives access to the live
   record, so the other person would see later edits, and both sides need iCloud. A copy is a file.
 - **Own format next to GPX.** GPX cannot carry the speed, the planner's stops or several named items
@@ -73,5 +74,5 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 - [x] An item that is already in the library is marked, and is not added unless the user picks it.
 - [x] A truncated file, a file with invalid coordinates and a file from a newer version each show a
       clear message and change nothing.
-- [ ] The file contains only what the build plan lists.
+- [x] The file contains only what the build plan lists.
 - [ ] A GPX file exported from a route opens in Xcode's location simulator.

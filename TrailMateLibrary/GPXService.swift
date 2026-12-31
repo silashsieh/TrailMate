@@ -1,7 +1,17 @@
 import Foundation
 import CoreLocation
 
-enum GPXService {
+nonisolated enum GPXService {
+    struct Point: Codable, Hashable, Sendable {
+        let timestamp: Date
+        let latitude: Double
+        let longitude: Double
+
+        var coordinate: CLLocationCoordinate2D {
+            CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+        }
+    }
+
     static func parse(data: Data) -> [CLLocationCoordinate2D] {
         let delegate = GPXParserDelegate()
         let parser = XMLParser(data: data)
@@ -35,7 +45,7 @@ enum GPXService {
         return xml
     }
 
-    static func generate(timestamped points: [RecordingCapture.Point]) -> String {
+    static func generate(timestamped points: [Point]) -> String {
         let formatter = ISO8601DateFormatter()
         var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         xml += "<gpx version=\"1.1\" creator=\"TrailMate\">\n"
@@ -57,7 +67,7 @@ enum GPXService {
     }
 }
 
-private class GPXParserDelegate: NSObject, XMLParserDelegate {
+private nonisolated final class GPXParserDelegate: NSObject, XMLParserDelegate {
     var coordinates: [CLLocationCoordinate2D] = []
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
@@ -70,7 +80,7 @@ private class GPXParserDelegate: NSObject, XMLParserDelegate {
     }
 }
 
-private class GPXTimestampedDelegate: NSObject, XMLParserDelegate {
+private nonisolated final class GPXTimestampedDelegate: NSObject, XMLParserDelegate {
     var points: [(Date, CLLocationCoordinate2D)] = []
 
     private var currentCoord: CLLocationCoordinate2D?

@@ -39,26 +39,11 @@ enum ConnectionStatus: Equatable {
     }
 }
 
-enum TransportMode: String, CaseIterable {
-    case walk = "Walk"
-    case cycle = "Cycle"
-    case drive = "Drive"
-    case custom = "Custom"
-
+extension TransportMode {
     var directionsTransportType: MKDirectionsTransportType {
         switch self {
         case .walk, .cycle: .walking
         case .drive, .custom: .automobile
-        }
-    }
-
-    // nil for .custom — AppState supplies the user-entered km/h.
-    var fixedSpeedKmh: Double? {
-        switch self {
-        case .walk: 5.0
-        case .cycle: 15.0
-        case .drive: 50.0
-        case .custom: nil
         }
     }
 

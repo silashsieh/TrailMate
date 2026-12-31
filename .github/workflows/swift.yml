@@ -47,6 +47,8 @@ jobs:
     # bundled Python runtime even though no test exercises it.
     - name: Build PythonResources
       run: ./packaging/build.sh
+    - name: Check the shared library for iOS
+      run: xcrun --sdk iphoneos swiftc -swift-version 6 -target arm64-apple-ios17.0 -parse-as-library -typecheck TrailMateLibrary/*.swift
     - name: Run unit tests
       run: |
         mkdir -p build

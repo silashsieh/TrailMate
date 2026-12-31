@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-struct SavedWaypoint: Codable, Identifiable, Hashable, Sendable {
+nonisolated struct SavedWaypoint: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name: String
     var latitude: Double

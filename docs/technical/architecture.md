@@ -44,7 +44,6 @@ TrailMate/
 │   ├── CheckForUpdatesView.swift      # application-menu update command
 │   ├── MenuBarStatusView.swift        # MenuBarExtra content: live status + quick actions
 │   ├── RoutingService.swift           # routing kernel protocol + MapKitRoutingService (D4 seam)
-│   ├── GPXService.swift               # GPX import (XMLParser) and export
 │   ├── JoystickEngine.swift           # 10 Hz control loop (controller/virtual stick/WASD)
 │   ├── LocationNoise.swift            # Box-Muller Gaussian jitter on every emission
 │   ├── LocationSearch.swift           # MKLocalSearchCompleter wrapper
@@ -66,6 +65,12 @@ TrailMate/
 │   ├── WanderRouteBuilder.swift       # chained MKDirections hops for Wander nearby
 │   └── Assets.xcassets                # (also: LanguagePreference, MockSimulationBackend, UITestSupport)
 │
+├── TrailMateLibrary/                  # Swift sources shared with iOS, compiled directly into the Mac app
+│   ├── SavedWaypoint.swift            # location and optional folder
+│   ├── SavedRoute.swift               # polyline and optional planner inputs
+│   ├── TransportMode.swift            # stable persisted values and fixed speeds
+│   ├── LibraryOrder.swift             # sorting and group-local moves
+│   └── GPXService.swift               # GPX import, export and timestamped points
 ├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
 ├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
 │
@@ -231,6 +236,13 @@ The engines are marked `nonisolated final class` so the simulation actor can cal
 `AppState` owns `SessionNotifications` on the main actor. A connection event comes from the live backend identity check or a final outcome in `DeviceSession`. Each retry window knows whether it began after wake. `SimulationActor` emits a finish only on a tick that plays the final leg. The separate drift event also writes to the log. No observer derives notifications from playback progress or disconnected state.
 
 Delivery through `LocalNotificationCenter` is serialized so the most recent outcome wins. A connection request uses the phone UDID as its replacement key. Route events have unique request IDs. A notification carries the session UUID and, when attached, the phone UDID. Clicks reopen the single main scene and follow the phone across slots. An offline event selects its original session. A stale alert leaves the selection alone if its target is gone. The delegate rechecks foreground visibility at presentation. Settings reads permission on appearance and activation without requesting it. Automated hosts substitute a center that cannot prompt.
+
+## Saved library
+
+`TrailMateLibrary/` uses Foundation and Core Location. The Mac app adds directions and localized labels to
+`TransportMode` and supplies the two stores. `SavedWaypointsStore` keeps a JSON array in the
+`savedWaypoints` preference. `SavedRoutesStore` reads one JSON file per UUID and the optional
+`order.json` sidecar in the runtime's routes directory. Opening a library requires no migration.
 
 ## Sidebar
 

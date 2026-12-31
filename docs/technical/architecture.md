@@ -72,6 +72,7 @@ TrailMate/
 │   ├── LibraryOrder.swift             # sorting and group-local moves
 │   ├── LibraryFile.swift              # versioned exchange document, bounded file reader
 │   ├── LibraryItem.swift              # allowed item fields and validation
+│   ├── GPXLibraryReader.swift         # strict GPX library import
 │   └── GPXService.swift               # GPX import, export and timestamped points
 ├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
 ├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
@@ -264,6 +265,16 @@ bounds the array sizes before building them (1–1,000 items, 2–100,000 route 
 100,000 stops), checks names and labels up to 200 characters, and validates finite latitude
 and longitude ranges at every point. A single error rejects the document. Only a fixed error
 category leaves the reader so diagnostics cannot disclose a path or a coordinate.
+
+The app declares ownership of the document type in `Info.plist`. The main scene handles
+open-document events, and the sidebar accepts dropped file URLs. Both feed the same
+`LibraryImport` queue as File → Import. Each preview waits for the previous sheet to close.
+`LibraryPreview` computes distances and matches items against a snapshot by kind, name and
+ordered coordinates off the main actor. It has no dependency on a session. Add stages the new route files in a private
+subdirectory off the main actor. It then merges with both current lists, prepares the locations
+preference, moves the route files, writes the order sidecar last and publishes the changes
+without another suspension. A write error removes the new route files and
+leaves the preference alone.
 
 ## Sidebar
 

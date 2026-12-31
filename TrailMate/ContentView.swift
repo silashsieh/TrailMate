@@ -6,13 +6,31 @@ struct ContentView: View {
 
     var body: some View {
         @Bindable var appState = appState
+        @Bindable var importer = appState.libraryImport
 
         NavigationSplitView {
             SidebarView()
+                .dropDestination(for: URL.self) { urls, _ in
+                    let files = urls.filter { $0.isFileURL && ["trailmate", "gpx"].contains($0.pathExtension.lowercased()) }
+                    guard !files.isEmpty else { return false }
+                    importer.open(files)
+                    return true
+                }
         } detail: {
             MapArea()
         }
         .navigationTitle("TrailMate")
+        .sheet(item: $importer.preview, onDismiss: importer.openNext) { preview in
+            LibraryPreviewView(preview: preview, importer: importer)
+        }
+        .alert("Can’t Open File", isPresented: Binding(
+            get: { importer.errorMessage != nil },
+            set: { if !$0 { importer.errorMessage = nil; importer.openNext() } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(verbatim: importer.errorMessage ?? "")
+        }
         .sheet(isPresented: $appState.showLogSheet) {
             LogSheet()
         }
@@ -694,6 +712,19 @@ private struct JoystickSection: View {
 
 // MARK: - Saved Locations
 
+// List flattens both sets of sections. A matching folder name must not
+// let it reuse the rows from the other library.
+private enum SavedFolder: Hashable {
+    case locations(String)
+    case routes(String)
+
+    var name: String {
+        switch self {
+        case .locations(let name), .routes(let name): name
+        }
+    }
+}
+
 private struct SavedLocationsSection: View {
     @Environment(AppState.self) private var appState
     @State private var showSaveAlert = false
@@ -734,7 +765,8 @@ private struct SavedLocationsSection: View {
             }
         }
 
-        ForEach(appState.savedLocationCategories, id: \.self) { category in
+        ForEach(appState.savedLocationCategories.map(SavedFolder.locations), id: \.self) { folder in
+            let category = folder.name
             Section(category) {
                 ForEach(appState.savedWaypoints.filter { $0.category == category }) { waypoint in
                     SavedLocationRow(waypoint: waypoint)
@@ -902,7 +934,8 @@ private struct SavedRoutesSection: View {
             }
         }
 
-        ForEach(appState.savedRouteCategories, id: \.self) { category in
+        ForEach(appState.savedRouteCategories.map(SavedFolder.routes), id: \.self) { folder in
+            let category = folder.name
             Section(category) {
                 ForEach(appState.savedRoutes.routes.filter { $0.category == category }) { route in
                     SavedRouteRow(route: route)

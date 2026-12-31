@@ -47,6 +47,38 @@ final class SavedRoutesStore {
         load()
     }
 
+    // Keep staged files out of load() until the synchronous commit. A save,
+    // rename or delete can reload the library while the batch is being written.
+    nonisolated static func stage(_ routes: [SavedRoute], in directory: URL) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for route in routes {
+                let url = directory.appendingPathComponent("\(route.id.uuidString).json")
+                try data(for: route).write(to: url, options: .withoutOverwriting)
+            }
+        }.value
+    }
+
+    func insert(_ additions: [SavedRoute], stagedIn directory: URL) throws {
+        guard !additions.isEmpty else { return }
+        let updated = additions + routes
+        let order = try JSONEncoder().encode(updated.map(\.id.uuidString))
+        var written: [URL] = []
+        do {
+            for route in additions {
+                let name = "\(route.id.uuidString).json"
+                let url = baseURL.appendingPathComponent(name)
+                try FileManager.default.moveItem(at: directory.appendingPathComponent(name), to: url)
+                written.append(url)
+            }
+            try order.write(to: orderURL, options: .atomic)
+        } catch {
+            for url in written { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+        routes = updated
+    }
+
     func delete(_ route: SavedRoute) {
         let url = baseURL.appendingPathComponent("\(route.id.uuidString).json")
         try? FileManager.default.removeItem(at: url)
@@ -88,10 +120,13 @@ final class SavedRoutesStore {
         let base = baseURL
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         let url = base.appendingPathComponent("\(route.id.uuidString).json")
+        try Self.data(for: route).write(to: url, options: .atomic)
+    }
+
+    private nonisolated static func data(for route: SavedRoute) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(route)
-        try data.write(to: url, options: .atomic)
+        return try encoder.encode(route)
     }
 
     private func loadOrder() -> [UUID] {

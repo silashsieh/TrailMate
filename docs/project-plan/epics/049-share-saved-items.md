@@ -41,10 +41,10 @@ or as a file. The other person opens it, sees what is inside, and adds their own
       app can compile the same files.
 - [ ] Share… in the menu of a location, a route and a folder, through the system share menu.
 - [ ] Export as GPX… for a location and a route, with their names, for other apps.
-- [ ] Open a `.trailmate` file by double-click, by dropping it on the sidebar, or with
+- [x] Open a `.trailmate` file by double-click, by dropping it on the sidebar, or with
       File > Import…. It also works while the window is closed.
-- [ ] A preview before anything is added: what is in the file, with a checkbox per item.
-- [ ] Reject damaged, oversized and newer files with a message that says what to do.
+- [x] A preview before anything is added: what is in the file, with a checkbox per item.
+- [x] Reject damaged, oversized and newer files with a message that says what to do.
 - [ ] English and zh-Hant.
 
 ## Decisions made along the way
@@ -60,13 +60,18 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 
 ## Bugs / follow-ups found while building
 
+- Sections with the same folder name used to show the same rows twice. Locations and routes
+  have distinct section identities so that both remain visible after a mixed import.
+- The preview matches by kind, name and point sequence. An import stages writes away from
+  the library and merges with concurrent edits at commit time.
+
 ## Acceptance criteria
 
 - [ ] A location, a route with stops and a folder sent by AirDrop to another Mac arrive with the same
       names, points, transport mode and speed, and the route can be calculated again from its stops.
-- [ ] Opening a file adds nothing until the user confirms, and never moves a device.
-- [ ] An item that is already in the library is marked, and is not added unless the user picks it.
-- [ ] A truncated file, a file with invalid coordinates and a file from a newer version each show a
+- [x] Opening a file adds nothing until the user confirms, and never moves a device.
+- [x] An item that is already in the library is marked, and is not added unless the user picks it.
+- [x] A truncated file, a file with invalid coordinates and a file from a newer version each show a
       clear message and change nothing.
 - [ ] The file contains only what the build plan lists.
 - [ ] A GPX file exported from a route opens in Xcode's location simulator.

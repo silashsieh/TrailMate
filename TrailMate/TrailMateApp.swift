@@ -28,10 +28,22 @@ struct TrailMateApp: App {
             ContentView()
                 .environment(appState)
                 .defaultAppStorage(appState.defaults)
+                .onOpenURL { url in
+                    delegate.showMainWindow()
+                    appState.libraryImport.open([url])
+                }
                 .modifier(MainWindowConfigurator(delegate: delegate, appState: appState))
         }
         .defaultSize(width: 1100, height: 700)
         .commands {
+            CommandGroup(after: .newItem) {
+                Button("Import…") {
+                    delegate.showMainWindow()
+                    appState.libraryImport.chooseFile()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(appState.libraryImport.preview != nil)
+            }
             CommandGroup(after: .appInfo) {
                 CheckForUpdatesView(updaterController: updaterController)
             }

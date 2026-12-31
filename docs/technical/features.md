@@ -120,6 +120,12 @@ Single inventory of what ships in TrailMate today, plus items that were consider
   the Route section: they're per-route choices that drive the MKDirections transport type and
   cap joystick speed.
 
+### Import saved items
+
+- Double-click a `.trailmate` file, drop it on the sidebar or choose File → Import… (⇧⌘I). The main window reopens if closed. The panel and sidebar also accept GPX. One GPX point becomes a location, several become one walking route. The first name in the file or the filename supplies the title. The Route section’s Import GPX still loads points directly for playback.
+- The preview lists names, kinds and route lengths. A matching kind, name and ordered points marks an existing item and leaves it unchecked. Arrow keys move through the list, Space changes a checkmark, Return adds the checked copies and Escape cancels.
+- Copies get fresh IDs at the top of each section. A folder keeps its name and joins any matching folder. The planner, playback and devices stay untouched. Invalid files are rejected in full with an explanation.
+
 ### Saved waypoints
 
 - Save current location with a name prompt; persists to `UserDefaults` as JSON (name, coordinate, optional folder).

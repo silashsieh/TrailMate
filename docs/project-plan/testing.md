@@ -117,6 +117,7 @@ changes only Markdown files or files under `docs/`:
 | `DaemonPipeTests`, `DeviceSessionLossTests`, `DeviceSessionReconnectTests` | Fake pipe READY/reply/timeout/EPIPE/EOF/exit, loss isolation, explicit disconnect and sleep/wake, exact retry/cancel/exhaustion transitions on a manual clock, notifications for explicit failures and automatic recovery, and silent wake outcomes. No real daemon, tunnel, or admin dialog. |
 | `CoordinateFormatTests` | Direct location entry (epic 027): decimal-degrees `lat, lon` parsing (whitespace/signs accepted, out-of-range and garbage rejected) and the paste-able clipboard formatting round-trip. |
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
+| `LibraryImportTests` | Duplicate selection, opt-in copies and folder order after reload, failed writes, clean planner and zero emissions to a fake device, named GPX imports. |
 | `LibraryFileTests` | Exchange round trip and field allowlist, future versions and unknown fields, invalid points and speeds, malformed items and file, item, point and name limits. |
 | `LibraryCompatibilityTests` | Literal current and older route files, sidecar order and locations in preferences load without rewriting any bytes. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
@@ -140,6 +141,7 @@ changes only Markdown files or files under `docs/`:
 section and (untouched against a real device — it raises an admin dialog) Connect button.
 Coverage:
 
+- **Library preview.** `--uitest-library-preview` with the saved-route fixture writes an isolated document, opens the preview and checks keyboard selection, duplicate state, confirmation and that the route stays unloaded.
 - **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app. The height shrinks on Connect and removal, then grows again on Disconnect.
 - **Sidebar log (epic 025).** The Log section exists; forced open via `--uitest-expand-log`
   it shows the View Full Log button. A separate test drives the real disclosure (the

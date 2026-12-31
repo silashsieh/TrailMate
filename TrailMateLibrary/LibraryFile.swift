@@ -23,6 +23,10 @@ nonisolated struct LibraryFile: Codable, Sendable {
     }
 
     static func read(from url: URL) throws -> Self {
+        try decode(readData(from: url))
+    }
+
+    static func readData(from url: URL) throws -> Data {
         // Check the opened file, so replacing a path cannot bypass the limit.
         // O_NONBLOCK prevents even opening a named pipe from stalling the reader.
         guard url.isFileURL else { throw Failure.unreadable }
@@ -47,7 +51,8 @@ nonisolated struct LibraryFile: Codable, Sendable {
         } catch {
             throw Failure.unreadable
         }
-        return try decode(data)
+        guard data.count <= maxBytes else { throw Failure.tooLarge }
+        return data
     }
 
     static func decode(_ data: Data) throws -> Self {

@@ -20,6 +20,17 @@ final class SavedWaypointsStore {
         waypoints = try JSONDecoder().decode([SavedWaypoint].self, from: data)
     }
 
+    // Encode first so a failed mixed import leaves both stores untouched.
+    func prepareInsert(_ additions: [SavedWaypoint]) throws -> () -> Void {
+        guard !additions.isEmpty else { return {} }
+        let updated = additions + waypoints
+        let data = try JSONEncoder().encode(updated)
+        return {
+            self.defaults.set(data, forKey: Self.storageKey)
+            self.waypoints = updated
+        }
+    }
+
     func save(_ waypoint: SavedWaypoint) throws {
         if let index = waypoints.firstIndex(where: { $0.id == waypoint.id }) {
             waypoints[index] = waypoint

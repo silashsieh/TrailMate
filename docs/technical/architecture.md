@@ -44,7 +44,6 @@ TrailMate/
 │   ├── CheckForUpdatesView.swift      # application-menu update command
 │   ├── MenuBarStatusView.swift        # MenuBarExtra content: live status + quick actions
 │   ├── RoutingService.swift           # routing kernel protocol + MapKitRoutingService (D4 seam)
-│   ├── GPXService.swift               # GPX import (XMLParser) and export
 │   ├── JoystickEngine.swift           # 10 Hz control loop (controller/virtual stick/WASD)
 │   ├── LocationNoise.swift            # Box-Muller Gaussian jitter on every emission
 │   ├── LocationSearch.swift           # MKLocalSearchCompleter wrapper
@@ -54,6 +53,11 @@ TrailMate/
 │   ├── RecorderService.swift          # session recording: GPX files + index
 │   ├── RouteMath.swift                # polyline helpers (segment joining, distances)
 │   ├── RouteStop.swift                # intermediate-stop model for the route planner
+│   ├── LibraryImport.swift            # queues files for read-only previews
+│   ├── LibraryPreview.swift           # duplicate and distance snapshot
+│   ├── LibraryPreviewView.swift       # keyboard-accessible selection and confirmation
+│   ├── LibraryExportMenu.swift        # system sharing and GPX save panel
+│   ├── LibraryShareFiles.swift        # temporary names, files and expiry
 │   ├── SavedRoutesStore.swift         # per-route JSON persistence under Application Support
 │   ├── SettingsView.swift             # Settings window (⌘,): set-and-forget preferences
 │   ├── SimulatedPositionPersistence.swift  # red-dot persistence + launch-restore preference
@@ -66,6 +70,15 @@ TrailMate/
 │   ├── WanderRouteBuilder.swift       # chained MKDirections hops for Wander nearby
 │   └── Assets.xcassets                # (also: LanguagePreference, MockSimulationBackend, UITestSupport)
 │
+├── TrailMateLibrary/                  # Swift sources shared with iOS, compiled directly into the Mac app
+│   ├── SavedWaypoint.swift            # location and optional folder
+│   ├── SavedRoute.swift               # polyline and optional planner inputs
+│   ├── TransportMode.swift            # stable persisted values and fixed speeds
+│   ├── LibraryOrder.swift             # sorting and group-local moves
+│   ├── LibraryFile.swift              # versioned exchange document, bounded file reader
+│   ├── LibraryItem.swift              # allowed item fields and validation
+│   ├── GPXLibraryReader.swift         # strict GPX library import
+│   └── GPXService.swift               # GPX import, export and timestamped points
 ├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
 ├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
 │
@@ -231,6 +244,48 @@ The engines are marked `nonisolated final class` so the simulation actor can cal
 `AppState` owns `SessionNotifications` on the main actor. A connection event comes from the live backend identity check or a final outcome in `DeviceSession`. Each retry window knows whether it began after wake. `SimulationActor` emits a finish only on a tick that plays the final leg. The separate drift event also writes to the log. No observer derives notifications from playback progress or disconnected state.
 
 Delivery through `LocalNotificationCenter` is serialized so the most recent outcome wins. A connection request uses the phone UDID as its replacement key. Route events have unique request IDs. A notification carries the session UUID and, when attached, the phone UDID. Clicks reopen the single main scene and follow the phone across slots. An offline event selects its original session. A stale alert leaves the selection alone if its target is gone. The delegate rechecks foreground visibility at presentation. Settings reads permission on appearance and activation without requesting it. Automated hosts substitute a center that cannot prompt.
+
+## Saved library
+
+`TrailMateLibrary/` uses Foundation and Core Location. The Mac app adds directions and localized labels to
+`TransportMode` and supplies the two stores. `SavedWaypointsStore` keeps a JSON array in the
+`savedWaypoints` preference. `SavedRoutesStore` reads one JSON file per UUID and the optional
+`order.json` sidecar in the runtime's routes directory. Opening a library requires no migration.
+
+### Exchange format
+
+A `.trailmate` file is JSON. The root carries `format` (`com.shihlien.trailmate.library`),
+integer `version` (1), an optional `folder` for a shared folder and an `items` array in display order.
+Each item has a `name` and `kind`. A `location` has a `coordinate` with numeric `lat` and `lon`.
+A `route` has `coordinates`, `transportMode` (Walk, Cycle, Drive or Custom), `customSpeedKmh`
+(positive, at most 1,000 km/h for Custom only), and optional `from`, `to` and `stops`. Each planner point
+can also have a `label`. Unknown fields are ignored. No source, ID, date or local order metadata
+crosses this boundary. Names and labels stay on one line. Exports shorten them to 200 characters,
+use Walk for an unknown local mode and limit custom speeds to 0.1–1,000 km/h. The stores keep their
+original values.
+
+The reader checks the open file descriptor for a regular file of at most 20,000,000 bytes,
+then caps the read in case the file grows. Decoding checks the version before the items,
+bounds the array sizes before building them (1–1,000 items, 2–100,000 route points and at most
+100,000 stops), checks names and labels up to 200 characters, and validates finite latitude
+and longitude ranges at every point. A single error rejects the document. Only a fixed error
+category leaves the reader so diagnostics cannot disclose a path or a coordinate.
+
+The app declares ownership of the document type in `Info.plist`. The main scene handles
+open-document events, and the sidebar accepts dropped file URLs. Both feed the same
+`LibraryImport` queue as File → Import. Each preview waits for the previous sheet to close.
+`LibraryPreview` computes distances and matches items against a snapshot by kind, name and
+ordered coordinates off the main actor. It has no dependency on a session. Add stages the new route files in a private
+subdirectory off the main actor. It then merges with both current lists, prepares the locations
+preference, moves the route files, writes the order sidecar last and publishes the changes
+without another suspension. A write error removes the new route files and
+leaves the preference alone.
+
+`LibraryExportMenu` prepares the shared file on demand off the main actor. An explicit
+`NSSharingServicePicker` takes the resulting file URL so a validation or disk error can be shown
+before a service is chosen. Each share uses a private temporary subdirectory and a sanitized
+name. A 24-hour delay lets services finish reading the URL. The next launch also collects expired
+directories. Saved-item GPX export uses the same waypoint and time generation as planner export.
 
 ## Sidebar
 

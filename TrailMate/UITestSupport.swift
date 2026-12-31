@@ -163,6 +163,20 @@ nonisolated enum UITestSupport {
                 try? app.savedRoutes.save(route)
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--uitest-library-preview"),
+           let route = app.savedRoutes.routes.first {
+            app.savedRoutes.setCategory("Field", for: route)
+            let file = LibraryFile(folder: "Field", items: [
+                .route(route), .location(.init(name: "Gate", latitude: 25, longitude: 121))
+            ])
+            let url = runtimePaths.rootDirectory.appendingPathComponent("sample.trailmate")
+            do {
+                try file.encoded().write(to: url)
+                app.libraryImport.open([url])
+            } catch {
+                assertionFailure("Could not prepare the library fixture")
+            }
+        }
     }
 }
 #endif

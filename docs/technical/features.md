@@ -120,6 +120,17 @@ Single inventory of what ships in TrailMate today, plus items that were consider
   the Route section: they're per-route choices that drive the MKDirections transport type and
   cap joystick speed.
 
+### Share saved items
+
+- Right-click a saved location, route or folder heading and choose **Share…** to send a `.trailmate` copy through the system share menu. A route carries its speed, transport and labeled planner points. A folder includes the items under that heading, in display order. Sharing a single item omits its folder. The file contains no device, source or library identifiers.
+- **Export as GPX…** opens a save panel for a single saved item. It uses the saved route’s speed and points, or one waypoint for a location. Both carry the name. Sharing and exporting leave the planner and device sessions alone.
+
+### Import saved items
+
+- Double-click a `.trailmate` file, drop it on the sidebar or choose File → Import… (⇧⌘I). The main window reopens if closed. The panel and sidebar also accept GPX. One GPX point becomes a location, several become one walking route. The first name in the file or the filename supplies the title. The Route section’s Import GPX still loads points directly for playback.
+- The preview lists names, kinds and route lengths. A matching kind, name and ordered points marks an existing item and leaves it unchecked. Arrow keys move through the list, Space changes a checkmark, Return adds the checked copies and Escape cancels.
+- Copies get fresh IDs at the top of each section. A folder keeps its name and joins any matching folder. The planner, playback and devices stay untouched. Invalid files are rejected in full with an explanation.
+
 ### Saved waypoints
 
 - Save current location with a name prompt; persists to `UserDefaults` as JSON (name, coordinate, optional folder).
@@ -130,7 +141,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 
 - `SavedRoute` with name, transport mode, coordinates, and a `source` tag. Two values are written today: `recorded` (a recording promoted via "Save as Route…") and `calculated` (everything saved with the Route section's "Save Route…", which currently tags *all* loaded routes — planner, direct, imported, wander, and hand-drawn — as `calculated`).
 - Persisted as per-route JSON under `~/Library/Application Support/TrailMate/routes/`. The drag-reorder sequence lives in a sidecar `order.json` in the same folder (a reorder is one small write, not a rewrite of every route file); the folder assignment lives in each route's own JSON.
-- Per-row Load / Replay / Rename (inline, Finder-style) / Delete. Selecting a route (tap, Load, or Replay) frames the whole route on the map. To export a route as GPX, load it and use the Route section's Export GPX.
+- Per-row Load / Replay / Rename (inline, Finder-style) / Delete. Selecting a route (tap, Load, or Replay) frames the whole route on the map. Use the row menu to export the saved route directly, or Export GPX in the Route section for the currently loaded points.
 - **Drag to reorder** and right-click → **Category** folder assignment, same model as saved locations (folders are derived from the items; reordering one folder leaves the others put).
 - "Save as Route…" promotes a recorded session into the route library.
 
@@ -144,7 +155,7 @@ Single inventory of what ships in TrailMate today, plus items that were consider
 ### GPX import / export
 
 - Import: `NSOpenPanel` → `XMLParser` handles `<wpt>`, `<trkpt>`, `<rtept>`. Coordinates load into `NavigationEngine` for playback.
-- Export: `NSSavePanel` → GPX with `<wpt>` and ISO 8601 timestamps. Round-trips cleanly.
+- Exports use `NSSavePanel` and write `<wpt>` with ISO 8601 timestamps. A saved location places its name in the waypoint. A saved route places it in the GPX metadata.
 
 ### Status & diagnostics
 

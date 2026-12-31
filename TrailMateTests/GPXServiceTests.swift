@@ -2,9 +2,6 @@ import CoreLocation
 import Testing
 @testable import TrailMate
 
-// GPXService inherits the app module's MainActor default isolation, so the
-// suite runs on the main actor rather than loosening the production type.
-@MainActor
 struct GPXServiceTests {
     private let coords = [
         CLLocationCoordinate2D(latitude: 25.0330, longitude: 121.5654),

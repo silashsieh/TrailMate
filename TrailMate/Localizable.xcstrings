@@ -145,6 +145,36 @@
         }
       }
     },
+    "%lld of %lld selected": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已選取 %1$lld 項，共 %2$lld 項"
+          }
+        }
+      }
+    },
+    "A name or label is longer than 200 characters. Shorten it and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名稱或標籤超過 200 個字元。請縮短後再試一次。"
+          }
+        }
+      }
+    },
+    "A route has more than 100,000 points. Split it into shorter routes.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一條路線超過 100,000 個座標點。請將路線分成幾段再分享。"
+          }
+        }
+      }
+    },
     "A status item with quick actions, so TrailMate stays controllable when the window is closed.": {
       "localizations": {
         "zh-Hant": {
@@ -161,6 +191,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI 控制"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
           }
         }
       }
@@ -195,6 +235,16 @@
         }
       }
     },
+    "Add to Library": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入資料庫"
+          }
+        }
+      }
+    },
     "Adds the trailmate command to %@, so scripts, AI agents, and MCP clients can control TrailMate. macOS may ask for an administrator password.": {
       "localizations": {
         "zh-Hant": {
@@ -221,6 +271,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "通道中斷或 Mac 從睡眠喚醒後，TrailMate 最多重試 10 次，每次失敗後等待 5 秒。關閉時請自行按「連線」重新連線。"
+          }
+        }
+      }
+    },
+    "Already in Library": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫中已有此項目"
           }
         }
       }
@@ -325,12 +385,62 @@
         }
       }
     },
+    "Can’t Add Items": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法加入項目"
+          }
+        }
+      }
+    },
+    "Can’t Export GPX": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法匯出 GPX"
+          }
+        }
+      }
+    },
+    "Can’t Open File": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法開啟檔案"
+          }
+        }
+      }
+    },
+    "Can’t Share Items": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法分享項目"
+          }
+        }
+      }
+    },
     "Category": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "類別"
+          }
+        }
+      }
+    },
+    "Check available disk space and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認磁碟空間足夠後再試一次。"
           }
         }
       }
@@ -345,12 +455,32 @@
         }
       }
     },
+    "Check the names and coordinates, then try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認名稱和座標是否正確，再試一次。"
+          }
+        }
+      }
+    },
     "Choose Connect to authorize access to %@.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "請按「連線」以授權存取 %@。"
+          }
+        }
+      }
+    },
+    "Choose another folder or check available disk space and try again.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請改用其他檔案夾，或確認磁碟空間足夠後再試一次。"
           }
         }
       }
@@ -585,6 +715,16 @@
         }
       }
     },
+    "Deselect All": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消全選"
+          }
+        }
+      }
+    },
     "Destination": {
       "localizations": {
         "zh-Hant": {
@@ -735,6 +875,16 @@
         }
       }
     },
+    "Export as GPX…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯出為 GPX…"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "zh-Hant": {
@@ -845,6 +995,16 @@
         }
       }
     },
+    "Import…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匯入…"
+          }
+        }
+      }
+    },
     "Install": {
       "localizations": {
         "zh-Hant": {
@@ -951,6 +1111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "本地位置：%1$.4f, %2$.4f"
+          }
+        }
+      }
+    },
+    "Location": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置"
           }
         }
       }
@@ -1117,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已在「系統設定」中關閉通知。"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "好"
           }
         }
       }
@@ -1677,12 +1857,32 @@
         }
       }
     },
+    "Select All": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全選"
+          }
+        }
+      }
+    },
     "Select…": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
             "value": "選擇…"
+          }
+        }
+      }
+    },
+    "Share…": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享…"
           }
         }
       }
@@ -1859,6 +2059,26 @@
         }
       }
     },
+    "The file contains more than 1,000 items. Share fewer items at a time.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案內的項目超過 1,000 筆。請分批分享。"
+          }
+        }
+      }
+    },
+    "The file is larger than 20 MB. Share fewer items at a time.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案大小超過 20 MB。請分批分享。"
+          }
+        }
+      }
+    },
     "The trailmate command belongs to another copy of TrailMate: %@": {
       "localizations": {
         "zh-Hant": {
@@ -1885,6 +2105,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "這份 TrailMate 不含命令列工具。請重新下載 TrailMate。"
+          }
+        }
+      }
+    },
+    "This file is incomplete or contains invalid data. Ask for a new copy.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案不完整或內容有誤。請對方重新分享。"
+          }
+        }
+      }
+    },
+    "This file was made with a newer version of TrailMate. Update TrailMate to open it.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這個檔案是用較新版的 TrailMate 建立的。請先更新 TrailMate 再開啟檔案。"
           }
         }
       }
@@ -1918,6 +2158,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "TrailMate 會在安裝更新並重新啟動前詢問你。"
+          }
+        }
+      }
+    },
+    "TrailMate can’t read this file. Check that it’s available and you have permission to open it.": {
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TrailMate 無法讀取這個檔案。請確認檔案仍在原處，且你有權限開啟。"
           }
         }
       }

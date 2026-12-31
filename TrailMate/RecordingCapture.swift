@@ -10,15 +10,7 @@ nonisolated struct RecordingCapture: Sendable {
         let pointCount: Int
     }
 
-    struct Point: Codable, Hashable, Sendable {
-        let timestamp: Date
-        let latitude: Double
-        let longitude: Double
-
-        var coordinate: CLLocationCoordinate2D {
-            CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-        }
-    }
+    typealias Point = GPXService.Point
 
     struct Draft: Identifiable, Hashable, Sendable {
         let id: UUID

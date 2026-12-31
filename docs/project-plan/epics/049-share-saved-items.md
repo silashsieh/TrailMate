@@ -2,7 +2,7 @@
 type: epic
 id: 049
 title: Share saved locations and routes as files
-status: open
+status: in-progress
 milestone: v2.6.0
 issue: 41
 opened: 2026-12-29
@@ -36,24 +36,28 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 
 ## Stories
 
-- [ ] A versioned `.trailmate` file that holds one or more locations and routes.
-- [ ] The saved-item models, the file format and GPX live in code without AppKit, so that the iPhone
+- [x] A versioned `.trailmate` file that holds one or more locations and routes.
+- [x] The saved-item models, the file format and GPX live in code without AppKit, so that the iPhone
       app can compile the same files.
-- [ ] Share… in the menu of a location, a route and a folder, through the system share menu.
-- [ ] Export as GPX… for a location and a route, with their names, for other apps.
-- [ ] Open a `.trailmate` file by double-click, by dropping it on the sidebar, or with
+- [x] Share… in the menu of a location, a route and a folder, through the system share menu.
+- [x] Export as GPX… for a location and a route, with their names, for other apps.
+- [x] Open a `.trailmate` file by double-click, by dropping it on the sidebar, or with
       File > Import…. It also works while the window is closed.
-- [ ] A preview before anything is added: what is in the file, with a checkbox per item.
-- [ ] Reject damaged, oversized and newer files with a message that says what to do.
-- [ ] English and zh-Hant.
-
-## Open questions
-
-- Does the share menu open correctly from a sidebar context menu, or does it need
-  `NSSharingServicePicker`? To be tried first.
+- [x] A preview before anything is added: what is in the file, with a checkbox per item.
+- [x] Reject damaged, oversized and newer files with a message that says what to do.
+- [x] English and zh-Hant.
 
 ## Decisions made along the way
 
+- **System share menu.** A SwiftUI `ShareLink` with a local file URL in the saved route's
+  context menu opens the system picker on macOS. The row stays in place and the route stays
+  unloaded. The finished menus use `NSSharingServicePicker` to surface file creation errors
+  before offering the same services. The menu builds the file only on click, so sidebar
+  updates during playback do not convert every folder's items.
+- **GPX compatibility.** With the same start time, speed and points, a saved route's GPX
+  matches the v2.5.0 export byte for byte apart from its metadata name. The timed
+  `<wpt>` elements match [Xcode's waypoint format](https://developer.apple.com/library/archive/documentation/IDEs/Conceptual/iOS_Simulator_Guide/CustomizingYourExperienceThroughXcodeSchemes/CustomizingYourExperienceThroughXcodeSchemes.html).
+  Playback in Xcode still needs a hands-on check.
 - **A file, not an iCloud share link** (2026-12-29). A CloudKit share gives access to the live
   record, so the other person would see later edits, and both sides need iCloud. A copy is a file.
 - **Own format next to GPX.** GPX cannot carry the speed, the planner's stops or several named items
@@ -62,13 +66,18 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 
 ## Bugs / follow-ups found while building
 
+- Sections with the same folder name used to show the same rows twice. Locations and routes
+  have distinct section identities so that both remain visible after a mixed import.
+- The preview matches by kind, name and point sequence. An import stages writes away from
+  the library and merges with concurrent edits at commit time.
+
 ## Acceptance criteria
 
 - [ ] A location, a route with stops and a folder sent by AirDrop to another Mac arrive with the same
       names, points, transport mode and speed, and the route can be calculated again from its stops.
-- [ ] Opening a file adds nothing until the user confirms, and never moves a device.
-- [ ] An item that is already in the library is marked, and is not added unless the user picks it.
-- [ ] A truncated file, a file with invalid coordinates and a file from a newer version each show a
+- [x] Opening a file adds nothing until the user confirms, and never moves a device.
+- [x] An item that is already in the library is marked, and is not added unless the user picks it.
+- [x] A truncated file, a file with invalid coordinates and a file from a newer version each show a
       clear message and change nothing.
-- [ ] The file contains only what the build plan lists.
+- [x] The file contains only what the build plan lists.
 - [ ] A GPX file exported from a route opens in Xcode's location simulator.

@@ -39,26 +39,11 @@ enum ConnectionStatus: Equatable {
     }
 }
 
-enum TransportMode: String, CaseIterable {
-    case walk = "Walk"
-    case cycle = "Cycle"
-    case drive = "Drive"
-    case custom = "Custom"
-
+extension TransportMode {
     var directionsTransportType: MKDirectionsTransportType {
         switch self {
         case .walk, .cycle: .walking
         case .drive, .custom: .automobile
-        }
-    }
-
-    // nil for .custom — AppState supplies the user-entered km/h.
-    var fixedSpeedKmh: Double? {
-        switch self {
-        case .walk: 5.0
-        case .cycle: 15.0
-        case .drive: 50.0
-        case .custom: nil
         }
     }
 
@@ -226,6 +211,7 @@ final class AppState {
     // retry timing is provable with no tunnel, daemon, or admin prompt.
     let connectionAttempter: any DeviceConnectionAttempter
     let recordingsLibrary: RecordingsLibrary
+    let libraryImport: LibraryImport
     let savedRoutes: SavedRoutesStore
     let savedWaypointsStore: SavedWaypointsStore
 
@@ -312,6 +298,7 @@ final class AppState {
         self.recordingsLibrary = RecordingsLibrary(baseURL: runtimePaths.recordingsDirectory)
         self.savedRoutes = SavedRoutesStore(baseURL: runtimePaths.savedRoutesDirectory)
         self.savedWaypointsStore = SavedWaypointsStore(defaults: defaults)
+        self.libraryImport = LibraryImport(locations: savedWaypointsStore, routes: savedRoutes)
         self.restoreLastSimulatedLocation = SimulatedPositionPersistence.restoreOnLaunch(in: defaults)
         self.keepMacAwake = defaults.object(forKey: "keepMacAwake") as? Bool ?? true
         self.aiControlEnabled = defaults.bool(forKey: "aiControlEnabled")

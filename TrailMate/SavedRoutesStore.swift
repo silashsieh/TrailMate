@@ -1,57 +1,4 @@
-import CoreLocation
 import Foundation
-
-struct SavedRoute: Identifiable, Codable, Hashable {
-    struct Coord: Codable, Hashable {
-        let lat: Double
-        let lon: Double
-    }
-
-    // Planner-editable input snapshot. Distinct from `coordinates` (the flat
-    // playback polyline) so a saved route can be re-loaded into From/To/stops
-    // fields and re-calculated. Nil on routes saved before this field existed
-    // and on routes whose source has no editable inputs (recorded / imported).
-    struct NamedCoord: Codable, Hashable {
-        let lat: Double
-        let lon: Double
-        let label: String?
-    }
-
-    let id: UUID
-    var name: String
-    let createdAt: Date
-    let transportModeRaw: String
-    let customSpeedKmh: Double?
-    let coordinates: [Coord]
-    // "calculated" | "direct" | "recorded" | "imported"
-    let source: String
-    let sourceDetail: String?
-    let fromWaypoint: NamedCoord?
-    let toWaypoint: NamedCoord?
-    let stopWaypoints: [NamedCoord]?
-    // User-defined folder this route lives under (epic 029). nil = ungrouped.
-    // decodeIfPresent keeps routes saved before this field existed loadable.
-    var category: String?
-
-    var transportMode: TransportMode {
-        TransportMode(rawValue: transportModeRaw) ?? .walk
-    }
-
-    var clCoordinates: [CLLocationCoordinate2D] {
-        coordinates.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
-    }
-
-    var distanceMeters: Double {
-        guard coordinates.count >= 2 else { return 0 }
-        var total = 0.0
-        for i in 1..<coordinates.count {
-            let a = CLLocation(latitude: coordinates[i - 1].lat, longitude: coordinates[i - 1].lon)
-            let b = CLLocation(latitude: coordinates[i].lat, longitude: coordinates[i].lon)
-            total += a.distance(from: b)
-        }
-        return total
-    }
-}
 
 @Observable
 @MainActor
@@ -100,6 +47,38 @@ final class SavedRoutesStore {
         load()
     }
 
+    // Keep staged files out of load() until the synchronous commit. A save,
+    // rename or delete can reload the library while the batch is being written.
+    nonisolated static func stage(_ routes: [SavedRoute], in directory: URL) async throws {
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            for route in routes {
+                let url = directory.appendingPathComponent("\(route.id.uuidString).json")
+                try data(for: route).write(to: url, options: .withoutOverwriting)
+            }
+        }.value
+    }
+
+    func insert(_ additions: [SavedRoute], stagedIn directory: URL) throws {
+        guard !additions.isEmpty else { return }
+        let updated = additions + routes
+        let order = try JSONEncoder().encode(updated.map(\.id.uuidString))
+        var written: [URL] = []
+        do {
+            for route in additions {
+                let name = "\(route.id.uuidString).json"
+                let url = baseURL.appendingPathComponent(name)
+                try FileManager.default.moveItem(at: directory.appendingPathComponent(name), to: url)
+                written.append(url)
+            }
+            try order.write(to: orderURL, options: .atomic)
+        } catch {
+            for url in written { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+        routes = updated
+    }
+
     func delete(_ route: SavedRoute) {
         let url = baseURL.appendingPathComponent("\(route.id.uuidString).json")
         try? FileManager.default.removeItem(at: url)
@@ -141,10 +120,13 @@ final class SavedRoutesStore {
         let base = baseURL
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         let url = base.appendingPathComponent("\(route.id.uuidString).json")
+        try Self.data(for: route).write(to: url, options: .atomic)
+    }
+
+    private nonisolated static func data(for route: SavedRoute) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(route)
-        try data.write(to: url, options: .atomic)
+        return try encoder.encode(route)
     }
 
     private func loadOrder() -> [UUID] {

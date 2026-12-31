@@ -501,6 +501,30 @@ final class TrailMateUITests: XCTestCase {
     }
 
     @MainActor
+    func testLibraryPreviewKeyboardAndConfirmation() {
+        app.launchArguments += ["--uitest-saved-route-drag", "--uitest-library-preview"]
+        app.launch()
+        let window = app.windows["TrailMate"]
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 15))
+        let duplicate = sheet.checkBoxes["library.item.0"]
+        let point = sheet.checkBoxes["library.item.1"]
+        XCTAssertEqual(switchValue(duplicate), "0")
+        XCTAssertEqual(switchValue(point), "1")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertFalse(sheet.buttons["Add"].isEnabled)
+        point.click()
+        sheet.buttons["Add"].click()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        window.scrollViews.element(boundBy: 1).scroll(byDeltaX: 0, deltaY: -800)
+        let gate = window.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Gate")).firstMatch
+        XCTAssertTrue(gate.waitForExistence(timeout: 5))
+        XCTAssertTrue(staticText(withValue: "Drag route B", in: window).exists)
+        XCTAssertFalse(window.buttons["Play"].exists)
+    }
+
+    @MainActor
     func testDevicesStayPinnedWhenSelectingASavedRoute() {
         app.launchArguments += ["--uitest-two-devices", "--uitest-saved-route-drag"]
         app.launch()

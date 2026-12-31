@@ -78,7 +78,7 @@ xcodebuild test -project TrailMate.xcodeproj -scheme TrailMate -destination 'pla
 changes only Markdown files or files under `docs/`:
 
 - **build** — `packaging/release.sh` (full DMG build), unchanged.
-- **test** — rebuilds `PythonResources/` (the app's Resources phase needs it; the
+- **test** — type-checks all of `TrailMateLibrary/` against the iOS 17 deployment target with the iPhoneOS SDK, rebuilds `PythonResources/` (the app's Resources phase needs it; the
   python-build-standalone download is cached on `packaging/.cache`), then runs the
   `xcodebuild test` command above with ad-hoc signing and `-skip-testing:TrailMateUITests`.
   The `.xcresult` bundle is uploaded as an artifact when the job fails.
@@ -117,6 +117,10 @@ changes only Markdown files or files under `docs/`:
 | `DaemonPipeTests`, `DeviceSessionLossTests`, `DeviceSessionReconnectTests` | Fake pipe READY/reply/timeout/EPIPE/EOF/exit, loss isolation, explicit disconnect and sleep/wake, exact retry/cancel/exhaustion transitions on a manual clock, notifications for explicit failures and automatic recovery, and silent wake outcomes. No real daemon, tunnel, or admin dialog. |
 | `CoordinateFormatTests` | Direct location entry (epic 027): decimal-degrees `lat, lon` parsing (whitespace/signs accepted, out-of-range and garbage rejected) and the paste-able clipboard formatting round-trip. |
 | `SavedItemsLibraryTests` | Saved-items library (epic 029): `LibraryOrder` drag-reorder/sort + category-assignment persistence, and `MapRegionMath` auto-pan framing for a selected saved location/route. Pure, nonisolated helpers. |
+| `LibraryExportTests` | Named GPX, XML escaping and time spacing, safe filenames, collision isolation, expiry and rejected shares. |
+| `LibraryImportTests` | Duplicate selection, opt-in copies and folder order after reload, edits during staging, failed writes, clean planner and zero emissions to a fake device, named GPX imports. |
+| `LibraryFileTests` | Exchange round trip and field allowlist, future versions and unknown fields, invalid points and speeds, malformed items and file, item, point and name limits. |
+| `LibraryCompatibilityTests` | Literal current and older route files, sidecar order and locations in preferences load without rewriting any bytes. |
 | `SavedItemsPersistenceTests` | Temporary-root route files/order sidecar and isolated-defaults waypoint round-trips, rename/category/delete, and legacy JSON compatibility. |
 | `RecordingCaptureTests`, `RecordingsLibraryTests`, `RecordingLifecycleTests` | Per-session clean-point capture and monotonic timestamps, temporary-root GPX/index lifecycle, two-device isolation, selected-only visibility, explicit Stop persistence, and quit/removal discard. |
 | `SimulationLoopTests`, `AppStateSessionTests` | Activity acquisition and release order, overlapping work, actual movement and five seconds of grace, preference fan-out, session removal and quit. A fake provider replaces system activities in both automated suites. Manual-clock idle suppression/re-emission, active/playback UI cadence caps, Rejoin reset, and single timed route abort. Only a natural final leg emits a finish event, including finite loops. Also: a route that ends within its first tick, unplayable routes, the last position after the stick is released, and the map dot's pace (every 2nd playback tick, every joystick tick, at once for jumps). |
@@ -138,6 +142,7 @@ changes only Markdown files or files under `docs/`:
 section and (untouched against a real device — it raises an admin dialog) Connect button.
 Coverage:
 
+- **Library preview.** `--uitest-library-preview` with the saved-route fixture writes an isolated document, opens the preview and checks keyboard selection, duplicate state, confirmation and that the route stays unloaded.
 - **Pinned Devices.** The switcher stays in place when selecting a saved route and expanding Log. Add Device, context-menu removal and two independently scrolling lists at minimum height are exercised in the app. The height shrinks on Connect and removal, then grows again on Disconnect.
 - **Sidebar log (epic 025).** The Log section exists; forced open via `--uitest-expand-log`
   it shows the View Full Log button. A separate test drives the real disclosure (the

@@ -118,4 +118,4 @@ and notarization environment documented in
 - **"Tunnel won't start" / RSD address never arrives** — confirm Developer Mode is on, the cable is data-capable (not power-only), and you've tapped Trust on the iPhone for this Mac.
 - **Device appears but Connect fails repeatedly** — quit TrailMate, open Activity Monitor, kill any stray `tm_daemon`, `tm_tunnel`, or `pymobiledevice3` processes, relaunch.
 - **Disconnected on wake from sleep** — by design. The DVT session can't survive sleep; click Connect again.
-- **Pokémon GO / banking apps don't see the spoofed location** — they read `CLLocationSourceInformation.isSimulatedBySoftware` and reject simulated fixes. This is an OS-level flag we do not (and will not) attempt to suppress.
+- **Some apps, such as banking apps, reject the simulated location** — they read `CLLocationSourceInformation.isSimulatedBySoftware` and reject simulated fixes. This is an OS-level flag we do not (and will not) attempt to suppress.

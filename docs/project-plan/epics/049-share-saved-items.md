@@ -2,7 +2,7 @@
 type: epic
 id: 049
 title: Share saved locations and routes as files
-status: open
+status: in-progress
 milestone: v2.6.0
 issue: 41
 opened: 2026-12-29
@@ -47,13 +47,11 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 - [ ] Reject damaged, oversized and newer files with a message that says what to do.
 - [ ] English and zh-Hant.
 
-## Open questions
-
-- Does the share menu open correctly from a sidebar context menu, or does it need
-  `NSSharingServicePicker`? To be tried first.
-
 ## Decisions made along the way
 
+- **System share menu.** A SwiftUI `ShareLink` with a local file URL in the saved route's
+  context menu opens the system picker on macOS. The row stays in place and the route stays
+  unloaded. Keep the same interaction for locations and folder headers.
 - **A file, not an iCloud share link** (2026-12-29). A CloudKit share gives access to the live
   record, so the other person would see later edits, and both sides need iCloud. A copy is a file.
 - **Own format next to GPX.** GPX cannot carry the speed, the planner's stops or several named items

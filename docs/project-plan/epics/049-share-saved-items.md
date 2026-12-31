@@ -52,7 +52,12 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 - **System share menu.** A SwiftUI `ShareLink` with a local file URL in the saved route's
   context menu opens the system picker on macOS. The row stays in place and the route stays
   unloaded. The finished menus use `NSSharingServicePicker` to surface file creation errors
-  before offering the same services.
+  before offering the same services. The menu builds the file only on click, so sidebar
+  updates during playback do not convert every folder's items.
+- **GPX compatibility.** With the same start time, speed and points, a saved route's GPX
+  matches the v2.5.0 export byte for byte apart from its metadata name. The timed
+  `<wpt>` elements match [Xcode's waypoint format](https://developer.apple.com/library/archive/documentation/IDEs/Conceptual/iOS_Simulator_Guide/CustomizingYourExperienceThroughXcodeSchemes/CustomizingYourExperienceThroughXcodeSchemes.html).
+  Playback in Xcode still needs a hands-on check.
 - **A file, not an iCloud share link** (2026-12-29). A CloudKit share gives access to the live
   record, so the other person would see later edits, and both sides need iCloud. A copy is a file.
 - **Own format next to GPX.** GPX cannot carry the speed, the planner's stops or several named items

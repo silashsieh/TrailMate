@@ -2,17 +2,29 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LibraryExportMenu: View {
-    let file: LibraryFile
+    private let makeFile: () -> LibraryFile
+    private let gpxItem: (() -> LibraryItem)?
+
+    init(item: @escaping () -> LibraryItem) {
+        makeFile = { LibraryFile(items: [item()]) }
+        gpxItem = item
+    }
+
+    init(folder: String, items: @escaping () -> [LibraryItem]) {
+        makeFile = { LibraryFile(folder: folder, items: items()) }
+        gpxItem = nil
+    }
 
     var body: some View {
         Button("Share…", systemImage: "square.and.arrow.up") { share() }
-        if file.folder == nil, let item = file.items.first {
-            Button("Export as GPX…") { exportGPX(item) }
+        if let gpxItem {
+            Button("Export as GPX…") { exportGPX(gpxItem()) }
         }
     }
 
     private func share() {
         guard let window = NSApp.mainWindow, let view = window.contentView else { return }
+        let file = makeFile()
         let point = view.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         let anchor = view.bounds.contains(point) ? point : CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         // Prepare the actual file before presenting services so validation

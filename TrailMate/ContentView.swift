@@ -783,7 +783,7 @@ private struct SavedLocationsSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .contextMenu {
-                        LibraryExportMenu(file: LibraryFile(folder: category, items: members.map(LibraryItem.location)))
+                        LibraryExportMenu(folder: category) { members.map(LibraryItem.location) }
                     }
             }
         }
@@ -848,7 +848,7 @@ private struct SavedLocationRow: View {
             if !focused && isRenaming { commitRename() }
         }
         .contextMenu {
-            LibraryExportMenu(file: LibraryFile(items: [.location(waypoint)]))
+            LibraryExportMenu { .location(waypoint) }
             Divider()
             Button("Rename") { beginRename() }
             CategoryMenu(
@@ -962,7 +962,7 @@ private struct SavedRoutesSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                     .contextMenu {
-                        LibraryExportMenu(file: LibraryFile(folder: category, items: members.map(LibraryItem.route)))
+                        LibraryExportMenu(folder: category) { members.map(LibraryItem.route) }
                     }
             }
         }
@@ -1021,7 +1021,7 @@ private struct SavedRouteRow: View {
         .contextMenu {
             Button("Load") { appState.loadSavedRoute(route, autoPlay: false) }
             Button("Replay") { appState.loadSavedRoute(route, autoPlay: true) }
-            LibraryExportMenu(file: LibraryFile(items: [.route(route)]))
+            LibraryExportMenu { .route(route) }
             Divider()
             Button("Rename") { beginRename() }
             CategoryMenu(

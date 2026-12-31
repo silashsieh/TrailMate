@@ -70,6 +70,8 @@ TrailMate/
 │   ├── SavedRoute.swift               # polyline and optional planner inputs
 │   ├── TransportMode.swift            # stable persisted values and fixed speeds
 │   ├── LibraryOrder.swift             # sorting and group-local moves
+│   ├── LibraryFile.swift              # versioned exchange document, bounded file reader
+│   ├── LibraryItem.swift              # allowed item fields and validation
 │   └── GPXService.swift               # GPX import, export and timestamped points
 ├── TrailMateClient/                   # command-socket client + MCP server (Foundation only; compiled into TrailMateCLI and TrailMateTests)
 ├── TrailMateCLI/                      # the `trailmate` command-line tool, including `trailmate mcp` (swift-argument-parser)
@@ -243,6 +245,23 @@ Delivery through `LocalNotificationCenter` is serialized so the most recent outc
 `TransportMode` and supplies the two stores. `SavedWaypointsStore` keeps a JSON array in the
 `savedWaypoints` preference. `SavedRoutesStore` reads one JSON file per UUID and the optional
 `order.json` sidecar in the runtime's routes directory. Opening a library requires no migration.
+
+### Exchange format
+
+A `.trailmate` file is JSON. The root carries `format` (`com.shihlien.trailmate.library`),
+integer `version` (1), an optional `folder` for a shared folder and an `items` array in display order.
+Each item has a `name` and `kind`. A `location` has a `coordinate` with numeric `lat` and `lon`.
+A `route` has `coordinates`, `transportMode` (Walk, Cycle, Drive or Custom), `customSpeedKmh`
+(positive and finite for Custom only), and optional `from`, `to` and `stops`. Each planner point
+can also have a `label`. Unknown fields are ignored. No source, ID, date or local order metadata
+crosses this boundary.
+
+The reader checks the open file descriptor for a regular file of at most 20,000,000 bytes,
+then caps the read in case the file grows. Decoding checks the version before the items,
+bounds the array sizes before building them (1–1,000 items, 2–100,000 route points and at most
+100,000 stops), checks names and labels up to 200 characters, and validates finite latitude
+and longitude ranges at every point. A single error rejects the document. Only a fixed error
+category leaves the reader so diagnostics cannot disclose a path or a coordinate.
 
 ## Sidebar
 

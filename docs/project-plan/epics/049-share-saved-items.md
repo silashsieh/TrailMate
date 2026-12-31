@@ -36,8 +36,8 @@ or as a file. The other person opens it, sees what is inside, and adds their own
 
 ## Stories
 
-- [ ] A versioned `.trailmate` file that holds one or more locations and routes.
-- [ ] The saved-item models, the file format and GPX live in code without AppKit, so that the iPhone
+- [x] A versioned `.trailmate` file that holds one or more locations and routes.
+- [x] The saved-item models, the file format and GPX live in code without AppKit, so that the iPhone
       app can compile the same files.
 - [ ] Share… in the menu of a location, a route and a folder, through the system share menu.
 - [ ] Export as GPX… for a location and a route, with their names, for other apps.

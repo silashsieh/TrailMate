@@ -55,7 +55,7 @@ concrete work is picked up at triage.
 - **No service of our own.** No server, accounts, telemetry or public link sharing. iCloud carries a
   user's saved library between that user's own devices and nothing else: no current position, no
   recordings, no pairing data.
-- **No anti-detection.** The device reports `CLLocation.sourceInformation.isSimulatedBySoftware == true`. Apps that check for this (e.g. Pokémon GO) will see through us. Not a goal to defeat.
+- **No anti-detection.** The device reports `CLLocation.sourceInformation.isSimulatedBySoftware == true`. Apps that check for this will see through us. Not a goal to defeat.
 - **No App Store distribution.** The Mac app is distributed through GitHub Releases with
   Developer ID signing and notarization. The iPhone app goes to invited TestFlight testers only.
 - **No platforms other than Apple's.** Windows users have LocWarp; Linux users have raw pymobiledevice3.

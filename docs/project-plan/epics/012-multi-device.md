@@ -133,7 +133,7 @@ tunnels, hot-plug. The fallback (N `start-tunnel` sessions) is **not needed** â€
 ### Spike commands (run 2026-06-13 â€” kept for reference)
 Against the bundled interpreter, same env `tm_tunnel.sh` exports:
 ```
-PR=/Users/harry/Documents/pikmin/TrailMate/PythonResources
+PR=<repo>/PythonResources
 sudo PYTHONHOME=$PR/python PYTHONPATH=$PR/python-libs PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 \
   $PR/python/bin/python3.13 -m pymobiledevice3 remote tunneld --port 49151 -p tcp
 curl -s http://127.0.0.1:49151/          # expect {udid:[{tunnel-address,tunnel-port,interface}]}

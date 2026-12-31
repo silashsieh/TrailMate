@@ -141,6 +141,9 @@ struct LibraryFileTests {
         let valid = location.replacingOccurrences(of: "Gate", with: name)
         let copy = try LibraryFile.decode(document(valid, extra: ",\"folder\":\"\(name)\""))
         #expect(copy.folder == name && copy.items.first?.name == name)
+        let multiline = String(name.dropLast()) + "\r\n"
+        let data = try LibraryFile(folder: multiline, items: copy.items).encoded()
+        #expect(try LibraryFile.decode(data).folder == String(name.dropLast()) + " ")
         let long = name + "A"
         #expect(throws: LibraryFile.Failure.longName) {
             try LibraryFile.decode(document(location, extra: ",\"folder\":\"\(long)\""))

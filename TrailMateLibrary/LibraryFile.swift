@@ -109,7 +109,9 @@ nonisolated struct LibraryFile: Codable, Sendable {
         let text = exporting ? String(name.prefix(maxName)) : name
         guard text.prefix(maxName + 1).count <= maxName else { throw Failure.longName }
         var result = ""
-        for scalar in text.unicodeScalars {
+        // CRLF counts as one Swift Character. Keep it one space so even
+        // a name at the length limit can be read back after sharing.
+        for scalar in text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars {
             if scalar.properties.generalCategory == .control || scalar.properties.isBidiControl
                 || CharacterSet.newlines.contains(scalar) {
                 result.append(" ")

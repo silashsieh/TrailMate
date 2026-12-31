@@ -8,6 +8,7 @@ nonisolated struct LibraryFile: Codable, Sendable {
     static let maxItems = 1_000
     static let maxPoints = 100_000
     static let maxName = 200
+    static let maxSpeedKmh = 1_000.0
 
     enum Failure: Error, Equatable {
         case unreadable, invalid, newerVersion, tooLarge, tooManyItems, tooManyPoints, longName
@@ -75,8 +76,7 @@ nonisolated struct LibraryFile: Codable, Sendable {
         let version = try values.decode(Int.self, forKey: .version)
         guard version <= 1 else { throw Failure.newerVersion }
         guard version == 1 else { throw Failure.invalid }
-        folder = try values.decodeIfPresent(String.self, forKey: .folder)
-        if let folder { try Self.validate(name: folder) }
+        folder = try values.decodeIfPresent(String.self, forKey: .folder).map { try Self.clean($0) }
         var list = try values.nestedUnkeyedContainer(forKey: .items)
         guard !list.isAtEnd else { throw Failure.invalid }
         guard (list.count ?? 0) <= Self.maxItems else { throw Failure.tooManyItems }
@@ -91,7 +91,7 @@ nonisolated struct LibraryFile: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         guard !items.isEmpty else { throw Failure.invalid }
         guard items.count <= Self.maxItems else { throw Failure.tooManyItems }
-        if let folder { try Self.validate(name: folder) }
+        let folder = try folder.map { try Self.clean($0, exporting: true) }
         var values = encoder.container(keyedBy: Key.self)
         try values.encode(Self.format, forKey: .format)
         try values.encode(1, forKey: .version)
@@ -99,10 +99,22 @@ nonisolated struct LibraryFile: Codable, Sendable {
         try values.encode(items, forKey: .items)
     }
 
-    static func validate(name: String, isLabel: Bool = false) throws {
-        guard name.prefix(maxName + 1).count <= maxName else { throw Failure.longName }
-        guard isLabel || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    // A local library may predate the exchange limits. Only shorten on export.
+    static func clean(_ name: String, isLabel: Bool = false, exporting: Bool = false) throws -> String {
+        let text = exporting ? String(name.prefix(maxName)) : name
+        guard text.prefix(maxName + 1).count <= maxName else { throw Failure.longName }
+        var result = ""
+        for scalar in text.unicodeScalars {
+            if scalar.properties.generalCategory == .control || scalar.properties.isBidiControl
+                || CharacterSet.newlines.contains(scalar) {
+                result.append(" ")
+            } else {
+                result.unicodeScalars.append(scalar)
+            }
+        }
+        guard isLabel || !result.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw Failure.invalid
         }
+        return result
     }
 }

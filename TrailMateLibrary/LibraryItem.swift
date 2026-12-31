@@ -19,8 +19,7 @@ nonisolated enum LibraryItem: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
-        let name = try values.decode(String.self, forKey: .name)
-        try LibraryFile.validate(name: name)
+        let name = try LibraryFile.clean(values.decode(String.self, forKey: .name))
         switch try values.decode(Kind.self, forKey: .kind) {
         case .location:
             let point = try values.decode(SavedRoute.Coord.self, forKey: .coordinate)
@@ -30,18 +29,17 @@ nonisolated enum LibraryItem: Codable, Sendable {
             let mode = try values.decode(String.self, forKey: .transportMode)
             let speed = try values.decodeIfPresent(Double.self, forKey: .customSpeedKmh)
             try Self.validate(mode: mode, speed: speed)
-            let from = try values.decodeIfPresent(SavedRoute.NamedCoord.self, forKey: .from)
-            let to = try values.decodeIfPresent(SavedRoute.NamedCoord.self, forKey: .to)
-            if let from { try Self.validate(from) }
-            if let to { try Self.validate(to) }
+            let from = try values.decodeIfPresent(SavedRoute.NamedCoord.self, forKey: .from).map { try Self.clean($0) }
+            let to = try values.decodeIfPresent(SavedRoute.NamedCoord.self, forKey: .to).map { try Self.clean($0) }
             let stops: [SavedRoute.NamedCoord]?
             if values.contains(.stops), try !values.decodeNil(forKey: .stops) {
-                stops = try Self.points(in: values, key: .stops, validate: Self.validate)
+                stops = try Self.points(in: values, key: .stops, transform: { try Self.clean($0) })
             } else {
                 stops = nil
             }
             let points: [SavedRoute.Coord] = try Self.points(in: values, key: .coordinates) {
                 try Self.validate($0.lat, $0.lon)
+                return $0
             }
             guard points.count >= 2 else { throw Failure.invalid }
             self = .route(SavedRoute(
@@ -53,7 +51,7 @@ nonisolated enum LibraryItem: Codable, Sendable {
     }
 
     private static func points<Point: Decodable>(
-        in values: KeyedDecodingContainer<Key>, key: Key, validate: (Point) throws -> Void
+        in values: KeyedDecodingContainer<Key>, key: Key, transform: (Point) throws -> Point
     ) throws -> [Point] {
         var list = try values.nestedUnkeyedContainer(forKey: key)
         guard (list.count ?? 0) <= LibraryFile.maxPoints else { throw Failure.tooManyPoints }
@@ -61,14 +59,13 @@ nonisolated enum LibraryItem: Codable, Sendable {
         while !list.isAtEnd {
             guard points.count < LibraryFile.maxPoints else { throw Failure.tooManyPoints }
             let point = try list.decode(Point.self)
-            try validate(point)
-            points.append(point)
+            points.append(try transform(point))
         }
         return points
     }
 
     func encode(to encoder: Encoder) throws {
-        try LibraryFile.validate(name: name)
+        let name = try LibraryFile.clean(name, exporting: true)
         var values = encoder.container(keyedBy: Key.self)
         try values.encode(name, forKey: .name)
         switch self {
@@ -80,18 +77,19 @@ nonisolated enum LibraryItem: Codable, Sendable {
             guard route.coordinates.count >= 2 else { throw Failure.invalid }
             guard route.coordinates.count <= LibraryFile.maxPoints,
                   (route.stopWaypoints?.count ?? 0) <= LibraryFile.maxPoints else { throw Failure.tooManyPoints }
-            try Self.validate(mode: route.transportModeRaw, speed: route.customSpeedKmh)
+            let mode = route.transportMode
+            let speed = mode == .custom ? min(LibraryFile.maxSpeedKmh, max(0.1, route.customSpeedKmh ?? 0.1)) : nil
             for point in route.coordinates { try Self.validate(point.lat, point.lon) }
-            if let from = route.fromWaypoint { try Self.validate(from) }
-            if let to = route.toWaypoint { try Self.validate(to) }
-            for stop in route.stopWaypoints ?? [] { try Self.validate(stop) }
+            let from = try route.fromWaypoint.map { try Self.clean($0, exporting: true) }
+            let to = try route.toWaypoint.map { try Self.clean($0, exporting: true) }
+            let stops = try route.stopWaypoints?.map { try Self.clean($0, exporting: true) }
             try values.encode(Kind.route, forKey: .kind)
-            try values.encode(route.transportModeRaw, forKey: .transportMode)
-            try values.encodeIfPresent(route.customSpeedKmh, forKey: .customSpeedKmh)
+            try values.encode(mode.rawValue, forKey: .transportMode)
+            try values.encodeIfPresent(speed, forKey: .customSpeedKmh)
             try values.encode(route.coordinates, forKey: .coordinates)
-            try values.encodeIfPresent(route.fromWaypoint, forKey: .from)
-            try values.encodeIfPresent(route.toWaypoint, forKey: .to)
-            try values.encodeIfPresent(route.stopWaypoints, forKey: .stops)
+            try values.encodeIfPresent(from, forKey: .from)
+            try values.encodeIfPresent(to, forKey: .to)
+            try values.encodeIfPresent(stops, forKey: .stops)
         }
     }
 
@@ -101,15 +99,16 @@ nonisolated enum LibraryItem: Codable, Sendable {
         }
     }
 
-    private static func validate(_ point: SavedRoute.NamedCoord) throws {
+    private static func clean(_ point: SavedRoute.NamedCoord, exporting: Bool = false) throws -> SavedRoute.NamedCoord {
         try validate(point.lat, point.lon)
-        if let label = point.label { try LibraryFile.validate(name: label, isLabel: true) }
+        let label = try point.label.map { try LibraryFile.clean($0, isLabel: true, exporting: exporting) }
+        return .init(lat: point.lat, lon: point.lon, label: label)
     }
 
     private static func validate(mode: String, speed: Double?) throws {
         guard let mode = TransportMode(rawValue: mode) else { throw Failure.invalid }
         if let speed {
-            guard speed.isFinite, speed > 0, mode == .custom else { throw Failure.invalid }
+            guard speed.isFinite, speed > 0, speed <= LibraryFile.maxSpeedKmh, mode == .custom else { throw Failure.invalid }
         } else if mode == .custom {
             throw Failure.invalid
         }

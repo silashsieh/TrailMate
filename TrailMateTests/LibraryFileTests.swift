@@ -96,6 +96,46 @@ struct LibraryFileTests {
         #expect(throws: LibraryFile.Failure.invalid) { try LibraryFile(items: [.location(invalid)]).encoded() }
     }
 
+    @Test func exportNormalizesOlderLocalValues() throws {
+        let name = String(repeating: "站", count: 201)
+        for (mode, speed, expected) in [("Custom", -2.0, 0.1 as Double?), ("Custom", 0, 0.1),
+                                        ("Custom", 1_500, 1_000), ("Legacy", 7, nil), ("Drive", 50, nil)] {
+            let point = SavedRoute.NamedCoord(lat: 2, lon: 3, label: name)
+            let path = SavedRoute(
+                id: UUID(), name: name, createdAt: Date(), transportModeRaw: mode, customSpeedKmh: speed,
+                coordinates: [.init(lat: 0, lon: 0), .init(lat: 1, lon: 2)], source: "calculated",
+                sourceDetail: nil, fromWaypoint: point, toWaypoint: point, stopWaypoints: [point], category: nil
+            )
+            let data = try LibraryFile(folder: name, items: [.route(path)]).encoded()
+            let file = try LibraryFile.decode(data)
+            guard case .route(let copy) = file.items.first else { Issue.record("Missing route"); return }
+            #expect(copy.transportModeRaw == (mode == "Legacy" ? "Walk" : mode))
+            #expect(copy.customSpeedKmh == expected)
+            #expect(file.folder?.count == 200 && copy.name.count == 200)
+            #expect(copy.fromWaypoint?.label?.count == 200 && copy.toWaypoint?.label?.count == 200)
+            #expect(copy.stopWaypoints?.first?.label?.count == 200)
+            #expect(path.name == name)
+        }
+    }
+
+    @Test func strictSpeedLimit() throws {
+        for speed in ["1000.01", "1e300"] {
+            let bad = route.replacingOccurrences(of: #""Cycle""#, with: "\"Custom\",\"customSpeedKmh\":\(speed)")
+            #expect(throws: LibraryFile.Failure.invalid) { try LibraryFile.decode(document(bad)) }
+        }
+    }
+
+    @Test func untrustedNamesAndLabelsStayOnOneLine() throws {
+        let label = #"{"lat":1,"lon":2,"label":"A\nB\tC\u0000D"}"#
+        let path = route.dropLast() + ",\"from\":\(label),\"to\":\(label),\"stops\":[\(label)]}"
+        let item = location.replacingOccurrences(of: "Gate", with: #"A\rB\u2028C\u202eD"#)
+        let file = try LibraryFile.decode(document(item + "," + path, extra: #","folder":"A\nB""#))
+        #expect(file.folder == "A B" && file.items.first?.name == "A B C D")
+        guard case .route(let copy) = file.items.last else { Issue.record("Missing route"); return }
+        #expect(copy.fromWaypoint?.label == "A B C D" && copy.toWaypoint?.label == "A B C D")
+        #expect(copy.stopWaypoints?.first?.label == "A B C D")
+    }
+
     @Test func nameLimits() throws {
         let name = String(repeating: "站", count: 200)
         let valid = location.replacingOccurrences(of: "Gate", with: name)

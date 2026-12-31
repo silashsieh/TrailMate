@@ -252,9 +252,11 @@ A `.trailmate` file is JSON. The root carries `format` (`com.shihlien.trailmate.
 integer `version` (1), an optional `folder` for a shared folder and an `items` array in display order.
 Each item has a `name` and `kind`. A `location` has a `coordinate` with numeric `lat` and `lon`.
 A `route` has `coordinates`, `transportMode` (Walk, Cycle, Drive or Custom), `customSpeedKmh`
-(positive and finite for Custom only), and optional `from`, `to` and `stops`. Each planner point
+(positive, at most 1,000 km/h for Custom only), and optional `from`, `to` and `stops`. Each planner point
 can also have a `label`. Unknown fields are ignored. No source, ID, date or local order metadata
-crosses this boundary.
+crosses this boundary. Names and labels stay on one line. Exports shorten them to 200 characters,
+use Walk for an unknown local mode and limit custom speeds to 0.1–1,000 km/h. The stores keep their
+original values.
 
 The reader checks the open file descriptor for a regular file of at most 20,000,000 bytes,
 then caps the read in case the file grows. Decoding checks the version before the items,
